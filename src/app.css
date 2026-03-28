@@ -10,7 +10,8 @@
 
 html {
   min-height: 100%;
-  background: radial-gradient(circle at top left, rgba(255, 180, 92, 0.16), transparent 34%),
+  background:
+    radial-gradient(circle at top left, rgba(255, 180, 92, 0.16), transparent 34%),
     radial-gradient(circle at top right, rgba(98, 156, 255, 0.16), transparent 28%),
     linear-gradient(180deg, #060816 0%, #0b1020 48%, #090d18 100%);
 }
