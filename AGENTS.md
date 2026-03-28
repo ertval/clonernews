@@ -25,9 +25,14 @@
 - **Screaming Architecture**: The directory structure MUST communicate the application's domain and purpose, not the technical framework used.
   - Prefer a **Feature-First** structure (e.g., `src/features/billing/`) over a Type-First structure (e.g., `src/components/`).
   - **Colocation**: Keep logic, UI components, styles, types, and tests together within the feature folder they serve.
+- **clonernews Project Mapping**:
+  - `src/core/` — Pure domain: entities, interfaces (JSDoc interfaces), use-cases. **Zero DOM, zero `fetch`, zero side effects.**
+  - `src/infra/` — Infrastructure adapters: `hn-api-adapter.js`, `cache-adapter.js`, `throttle.js`. I/O lives here.
+  - `src/features/{feed,post-detail,live-banner,polls}/` — Feature-first UI slices with colocated views, controllers, styles, and tests.
+  - `src/shared/` — Cross-feature utilities: router, DOM helpers, signals, time formatting.
 - **Layered Decoupling (Clean Architecture)**:
   - **Core/Domain**: This layer MUST be pure JavaScript, housing business rules and entities. It has zero knowledge of the database, UI, or external APIs.
-  - **Application/Use Cases**: Orchestrates flow. It depends on abstractions (interfaces/ports) and not concrete implementations.
+  - **Application/Use Cases**: Orchestrates flow. It depends on abstractions (interfaces) and not concrete implementations.
   - **Infrastructure/Adapters**: Implements the technical details (e.g., `fetch` calls, `Temporal` formatting for UI, storage). Use Dependency Inversion to provide these to the application layer.
 - **Encapsulated Modules**: 
   - Use `package.json` `exports` to define strict public boundaries. Prevent unauthorized deep-imports into a feature's internal modules.
@@ -39,6 +44,25 @@
 - **State-of-the-Art Tooling**: Use **Biome** as the standard for ultra-fast unified linting and formatting (or ESLint v10 Flat Config). Actively perform static analysis to detect code smells.
 - **Type-Aware JS**: Provide rich JSDocs for type-aware linting in vanilla JavaScript for maximum safety.
 - **Code Health**: Prevent "AI slop", over-engineering, and boilerplate code. Write tightly scoped functions and observe complexity limits.
+
+## clonernews: HTML Sanitization Policy
+- The HN API returns HTML in `text` fields (story text, comment text, job descriptions, poll text).
+- When rendering API-sourced HTML, **sanitize with DOMPurify** before DOM insertion. Never modify the sanitized output afterward.
+- For plain-text fields (`by`, `url`, `title`), use `textContent` exclusively.
+- The `title` field may contain HTML entities — decode safely, never via `innerHTML`.
+
+## clonernews: API Client Discipline
+- All HN API live-data polling **must** use a minimum **5-second throttle** interval.
+- All item fetches **must** check the in-memory cache before hitting the network.
+- Batch-fetch concurrency **must** be bounded (max 6 concurrent requests).
+- All fetch calls **must** use `AbortController` with a timeout (8s default).
+- Return `Result` objects (`{ ok, data }` or `{ ok, error }`) — never throw on API failures.
+
+## clonernews: DOM Rendering Contract
+- DOM manipulation is **only permitted** inside `src/features/*/` view files and `src/shared/dom-helpers.js`.
+- `src/core/` and `src/infra/` **must never** reference `document`, `window`, or any DOM API.
+- All DOM construction **must** use `createElement` / `textContent` / `appendChild` (safe sinks).
+- Use `DocumentFragment` for batch insertions. Use event delegation over per-element listeners.
 
 ## JavaScript Security Guidelines (2026)
 - **XSS Prevention by Construction**:
@@ -79,6 +103,8 @@
 
 ## Legacy Anti-Patterns (NEVER USE)
 - **`var` is completely forbidden**.
+- **`Date` constructor is forbidden**: Use `Temporal` exclusively. No `new Date()`, `Date.now()`, or `Date.parse()`.
 - **CommonJS is obsolete**: Exclusively use ES Modules (`import`/`export`). No `require`.
+- **Frameworks are forbidden**: No React, Vue, Angular, Svelte, Phaser, jQuery, or similar. This is a vanilla JavaScript project.
 - **Legacy objects & properties**: Avoid the `arguments` object (use rest parameter `...args`), avoid `_private` naming conventions (use `#private` class fields), and do not use `XMLHttpRequest` (use `fetch`).
 - **Forbidden Patterns**: NEVER modify built-in prototypes. Avoid "clever" one-liners that sacrifice readability for terseness.

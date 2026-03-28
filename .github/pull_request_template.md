@@ -10,6 +10,14 @@
 - [ ] I checked dependency and lockfile impact.
 - [ ] I requested human review.
 
+## Layer boundary confirmation
+
+- [ ] `src/core/` has no DOM or fetch references.
+- [ ] `src/infra/` has no DOM references.
+- [ ] All HN API HTML content is sanitized via DOMPurify before insertion.
+- [ ] All fetch calls use AbortController with timeout.
+- [ ] Live-data polling respects 5-second throttle minimum.
+
 ## What changed
 - 
 

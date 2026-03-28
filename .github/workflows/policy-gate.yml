@@ -111,15 +111,14 @@ jobs:
 
           const touchesAuditDocs = has('docs/audit.md');
           const touchesRequirements = has('docs/requirements.md');
-          const touchesGameDescription = has('docs/game-description.md');
           const touchesTraceability = has('docs/audit-traceability-matrix.md');
           const touchesAuditTests = touches('tests/e2e/audit/');
 
-          if (touchesAuditDocs || touchesRequirements || touchesGameDescription || touchesAuditTests) {
+          if (touchesAuditDocs || touchesRequirements || touchesAuditTests) {
             const required = [];
             if (!touchesTraceability) required.push('docs/audit-traceability-matrix.md');
             if (!touchesAuditTests) required.push('tests/e2e/audit/');
-            if ((touchesAuditDocs || touchesRequirements || touchesGameDescription) && !has('docs/audit.md')) {
+            if ((touchesAuditDocs || touchesRequirements) && !has('docs/audit.md')) {
               required.push('docs/audit.md');
             }
             if (required.length) {
@@ -127,12 +126,15 @@ jobs:
             }
           }
 
-          const auditCount = (fs.readFileSync('docs/audit.md', 'utf8').match(/^######\s+/gm) || []).length;
-          const auditIds = (fs.readFileSync('tests/e2e/audit/audit-question-map.js', 'utf8').match(/id:\s*'AUDIT-[A-Z]-\d{2}'/g) || []).length;
-          const uniqueAuditIds = new Set((fs.readFileSync('tests/e2e/audit/audit-question-map.js', 'utf8').match(/id:\s*'AUDIT-[A-Z]-\d{2}'/g) || [])).size;
+          if (fs.existsSync('tests/e2e/audit/audit-question-map.js')) {
+            const auditCount = (fs.readFileSync('docs/audit.md', 'utf8').match(/^######\s+/gm) || []).length;
+            const mapContent = fs.readFileSync('tests/e2e/audit/audit-question-map.js', 'utf8');
+            const auditIds = (mapContent.match(/id:\s*'AUDIT-[A-Z]-\d{2}'/g) || []).length;
+            const uniqueAuditIds = new Set((mapContent.match(/id:\s*'AUDIT-[A-Z]-\d{2}'/g) || [])).size;
 
-          if (auditCount !== auditIds || auditIds !== uniqueAuditIds) {
-            throw new Error(`Audit inventory mismatch: docs/audit.md has ${auditCount} questions, audit map has ${auditIds} IDs, unique IDs ${uniqueAuditIds}.`);
+            if (auditCount !== auditIds || auditIds !== uniqueAuditIds) {
+              throw new Error(`Audit inventory mismatch: docs/audit.md has ${auditCount} questions, audit map has ${auditIds} IDs, unique IDs ${uniqueAuditIds}.`);
+            }
           }
           NODE
 
@@ -184,8 +186,8 @@ jobs:
             }
 
             const content = fs.readFileSync(file, 'utf8');
-            const isSystemFile = file.startsWith('src/ecs/systems/');
-            const isRenderAdapter = file === 'src/ecs/systems/render-dom-system.js';
+            const isCoreFile = file.startsWith('src/core/');
+            const isInfraFile = file.startsWith('src/infra/');
 
             for (const pattern of unsafeSinks) {
               if (pattern.test(content)) {
@@ -199,10 +201,11 @@ jobs:
               }
             }
 
-            if (isSystemFile && !isRenderAdapter) {
+            // Core and Infra layers must not touch the DOM
+            if (isCoreFile || isInfraFile) {
               for (const pattern of domAPIs) {
                 if (pattern.test(content)) {
-                  throw new Error(`DOM boundary violation in ECS system file ${file}: ${pattern}`);
+                  throw new Error(`DOM boundary violation in ${file}: ${pattern}. Core and Infra layers must not reference DOM APIs.`);
                 }
               }
             }
@@ -213,6 +216,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f package.json ]; then
+            npm ci
             npm run check
             npm run test
           else
