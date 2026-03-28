@@ -3,6 +3,7 @@
 ## Core Directives
 - **Action-Oriented**: Focus purely on writing clean, idiomatic code and performing rigorous robust static analysis.
 -  **Bug Fixing**: When I report a bug, dont try to fix it immediately. Instead, try to understand the root cause of the bug. Then write a test that reproduces the bug. Then have subagents try to fix the bug and prove it with passing test. 
+- **Explanations**: Alwasys have single-line comments for every non-trivial line of code. Comments should explain the "why" and "how", not the "what". Avoid redundant comments that restate the code.
 
 ## Modern JS & Idioms (ES2026 Standard)
 - **Immutability by Default**: 

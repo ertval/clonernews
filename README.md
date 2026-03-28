@@ -1,0 +1,47 @@
+# 🌊 clonernews
+
+> A polished, vanilla JavaScript Hacker News client with a feature-first architecture, strong UI foundations, and a strict safety posture.
+
+## ✨ What this is
+
+`clonernews` is a static Hacker News app built with Vite and plain JavaScript. The codebase is structured around clean boundaries so the domain stays pure, the infrastructure stays focused on I/O, and the UI stays accessible and easy to extend.
+
+## 🎨 Design direction
+
+The visual direction is deliberate: a dark, editorial-style canvas, warm accents, expressive typography, and lightweight motion. The goal is to feel sharp and readable instead of generic or overfitted to a framework.
+
+## 🧱 Architecture
+
+- `src/core/` for pure entities and use cases.
+- `src/infra/` for adapters and runtime I/O.
+- `src/shared/` for reusable UI primitives.
+- `src/features/` for feature-local views and controllers.
+
+## 🛠️ Scripts
+
+- `npm run dev` starts the Vite dev server.
+- `npm run build` creates the production bundle.
+- `npm run preview` serves the production build locally.
+- `npm run check` runs Biome checks.
+- `npm test` runs the Vitest suite.
+
+## 🚧 Phase 0 status
+
+The shared kick-off is scaffolded:
+
+- Project config is in place.
+- Core contract files exist.
+- Shared utilities are implemented and tested.
+- The starter UI and typography system are wired into the app shell.
+
+## 🔎 Notes
+
+- HN API HTML fields will be sanitized before insertion in later feature work.
+- Hash routing is used so the app can run cleanly on GitHub Pages.
+- The implementation plan and ticket tracker remain the source of truth for remaining work.
+
+## 📌 Next steps
+
+1. Add the HN API adapter and cache layer.
+2. Build the feed, detail, comments, and poll views.
+3. Add the audit coverage and deployment workflow.

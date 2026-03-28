@@ -1,0 +1,19 @@
+:root {
+  --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Fraunces", "Georgia", serif;
+
+  --color-canvas: #060816;
+  --color-surface: rgba(14, 18, 36, 0.82);
+  --color-surface-strong: rgba(17, 22, 44, 0.96);
+  --color-text: rgba(226, 232, 240, 0.86);
+  --color-text-strong: #f8fafc;
+  --color-text-muted: rgba(203, 213, 225, 0.72);
+  --color-accent: #ffb45c;
+  --color-accent-soft: #ffd7a2;
+  --color-border: rgba(255, 255, 255, 0.1);
+
+  --radius-sm: 0.75rem;
+  --radius-md: 1.1rem;
+  --radius-lg: 1.6rem;
+  --shadow-soft: 0 18px 40px rgba(0, 0, 0, 0.28);
+}

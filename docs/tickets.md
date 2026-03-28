@@ -8,9 +8,9 @@
 This file strictly tracks the execution of the implementation plan and handles the DRI (Directly Responsible Individual) bindings.
 
 ## Phase 0 — Shared Kick-off
-- [ ] **T0-1:** Project Scaffold (Dev 1)
-- [ ] **T0-2:** Core Contracts & Entities (Dev 1)
-- [ ] **T0-3:** Shared Utilities (Dev 2)
+- [x] **T0-1:** Project Scaffold (Dev 1)
+- [x] **T0-2:** Core Contracts & Entities (Dev 1)
+- [x] **T0-3:** Shared Utilities (Dev 2)
 
 ## Track A — Core, Use Cases, All Tests & Delivery
 *Owner: Dev 1*
@@ -46,3 +46,4 @@ This file strictly tracks the execution of the implementation plan and handles t
 **Notes:**
 - Before starting a ticket, change `[ ]` to `[-]` and optionally note the working branch next to the ticket name.
 - Upon merging to main, change `[-]` to `[x]`.
+- Phase 0 scaffold has been bootstrapped in the workspace, including the starter README and shared utility tests.
