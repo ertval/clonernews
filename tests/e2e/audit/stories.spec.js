@@ -15,6 +15,21 @@ import {
 
 const FEED_ITEM_QUERY = FEED_ITEM_SELECTORS.join(', ');
 
+const BONUS_FEED_TAB_SELECTORS = Object.freeze({
+  ask: Object.freeze([
+    '[data-testid="feed-tab-ask"]',
+    '[data-testid="feed-tab-ask-hn"]',
+    '[data-testid="tab-ask"]',
+    '[data-testid="tab-ask-hn"]',
+  ]),
+  show: Object.freeze([
+    '[data-testid="feed-tab-show"]',
+    '[data-testid="feed-tab-show-hn"]',
+    '[data-testid="tab-show"]',
+    '[data-testid="tab-show-hn"]',
+  ]),
+});
+
 test('AUDIT-F-01 story post opens without any errors', async ({ page }) => {
   const jsErrorCollector = createJsErrorCollector(page);
 
@@ -101,6 +116,36 @@ test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
     'AUDIT-G-01 dependency guard: poll links are not available via tab or typed selectors.',
   );
   await expect(pollLink).toBeVisible();
+});
+
+test('AUDIT-B-01 Ask HN and Show HN tabs are visible', async ({ page }) => {
+  await page.goto('/');
+
+  const supportsStories =
+    (await hasAnySelector(page, FEED_TAB_SELECTORS.stories)) ||
+    (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.stories));
+  const supportsJobs =
+    (await hasAnySelector(page, FEED_TAB_SELECTORS.jobs)) ||
+    (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.jobs));
+  const supportsPolls =
+    (await hasAnySelector(page, FEED_TAB_SELECTORS.polls)) ||
+    (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.polls));
+
+  test.skip(
+    !(supportsStories && supportsJobs && supportsPolls),
+    'AUDIT-B-01 dependency guard (Track B / TB-2): baseline stories/jobs/polls post-type selectors are not all available yet.',
+  );
+
+  const askTab = await findFirstLocator(page, BONUS_FEED_TAB_SELECTORS.ask);
+  const showTab = await findFirstLocator(page, BONUS_FEED_TAB_SELECTORS.show);
+
+  test.skip(
+    !askTab || !showTab,
+    'AUDIT-B-01 dependency guard (Track B / TB-2): Ask HN and/or Show HN tab selectors are not available in this branch yet.',
+  );
+
+  await expect(askTab).toBeVisible();
+  await expect(showTab).toBeVisible();
 });
 
 test('AUDIT-G-02 posts are ordered newest-to-oldest', async ({ page }) => {
