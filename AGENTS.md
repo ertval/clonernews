@@ -44,6 +44,7 @@
 - **State-of-the-Art Tooling**: Use **Biome** as the standard for ultra-fast unified linting and formatting (or ESLint v10 Flat Config). Actively perform static analysis to detect code smells.
 - **Type-Aware JS**: Provide rich JSDocs for type-aware linting in vanilla JavaScript for maximum safety.
 - **Code Health**: Prevent "AI slop", over-engineering, and boilerplate code. Write tightly scoped functions and observe complexity limits.
+- When a ticket is complete, use [.github/pull_request_template.md](.github/pull_request_template.md) for the PR description and fill every required section before requesting review.
 
 ## clonernews: HTML Sanitization Policy
 - The HN API returns HTML in `text` fields (story text, comment text, job descriptions, poll text).
