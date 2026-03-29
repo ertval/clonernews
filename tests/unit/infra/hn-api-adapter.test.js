@@ -1,8 +1,10 @@
+// Adapter tests focus on Result shapes, timeout handling, and cache behavior without touching the network.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createHnApiAdapter } from '../../../src/infra/hn-api-adapter.js';
 
 const createAbortError = () => {
+  // DOMException is preferred when available because fetch aborts usually surface that exact error shape.
   if (typeof DOMException === 'function') {
     return new DOMException('The operation was aborted.', 'AbortError');
   }
@@ -13,6 +15,7 @@ const createAbortError = () => {
 };
 
 const createJsonResponse = (payload, options = {}) => {
+  // The mock response mirrors the subset of the Fetch API this adapter actually inspects.
   const status = options.status ?? 200;
   const contentType = options.contentType ?? 'application/json; charset=utf-8';
 
@@ -29,6 +32,7 @@ const createJsonResponse = (payload, options = {}) => {
 };
 
 const expectOkResult = (result) => {
+  // These helpers keep the assertions focused on the Result contract instead of test boilerplate.
   expect(result).toHaveProperty('ok', true);
   expect(result).toHaveProperty('data');
 };
@@ -46,6 +50,7 @@ afterEach(() => {
 
 describe('hn api adapter', () => {
   it('returns ok data for a successful item response', async () => {
+    // A happy-path item fetch proves the adapter keeps the API payload intact.
     const item = {
       by: 'dhouston',
       id: 8863,
@@ -70,6 +75,7 @@ describe('hn api adapter', () => {
   });
 
   it('returns an error result when request times out', async () => {
+    // Timeout handling matters because every request must be bounded by AbortController.
     vi.useFakeTimers();
 
     const fetchFn = vi.fn((_, init = {}) => {
@@ -102,6 +108,7 @@ describe('hn api adapter', () => {
   });
 
   it('returns an error result for malformed feed response payloads', async () => {
+    // Feed validation keeps invalid payloads from leaking into pagination logic.
     const fetchFn = vi.fn(async () => createJsonResponse({ not: 'an-array' }));
     const adapter = createHnApiAdapter({ fetchFn });
     const result = await adapter.getFeedIds('top');
@@ -112,6 +119,7 @@ describe('hn api adapter', () => {
   });
 
   it('returns an error result for non-ok status responses like 404', async () => {
+    // A non-200 status should still return a structured Result instead of throwing.
     const fetchFn = vi.fn(async () => createJsonResponse({ error: 'Not Found' }, { status: 404 }));
     const adapter = createHnApiAdapter({ fetchFn });
     const result = await adapter.getFeedIds('job');
@@ -121,6 +129,7 @@ describe('hn api adapter', () => {
   });
 
   it('returns an error result when fetch rejects with a network failure', async () => {
+    // Network failures are the common transport failure mode, so they need explicit coverage.
     const fetchFn = vi.fn(async () => {
       throw new TypeError('Failed to fetch');
     });
@@ -133,6 +142,7 @@ describe('hn api adapter', () => {
   });
 
   it('returns an error result when the request is explicitly aborted', async () => {
+    // Abort errors should be normalized to the same safe Result flow as timeouts.
     const fetchFn = vi.fn(async () => {
       throw createAbortError();
     });
@@ -145,6 +155,7 @@ describe('hn api adapter', () => {
   });
 
   it('uses cached data for repeated item lookups and skips the second network call', async () => {
+    // Cache hits must short-circuit fetches so repeated lookups remain cheap.
     const item = {
       by: 'cache-user',
       id: 1001,
