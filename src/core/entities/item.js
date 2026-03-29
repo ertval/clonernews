@@ -1,3 +1,4 @@
+// Core item contracts stay pure so feature and infra layers can validate Hacker News payloads consistently.
 /**
  * @typedef {'story' | 'job' | 'poll' | 'pollopt' | 'comment'} HnItemType
  */

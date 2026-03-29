@@ -1,5 +1,6 @@
 import { isHnItemType } from '../core/entities/item.js';
 
+// This adapter isolates Hacker News transport concerns so core code only sees validated Result objects.
 /**
  * @template T
  * @typedef {{ ok: true, data: T } | { ok: false, error: string }} Result
@@ -11,6 +12,7 @@ import { isHnItemType } from '../core/entities/item.js';
 export const HN_API_BASE_URL = 'https://hacker-news.firebaseio.com/v0';
 export const DEFAULT_FETCH_TIMEOUT_MS = 8000;
 
+// Keep endpoint selection explicit so invalid feed types fail fast instead of building URLs dynamically.
 const FEED_ENDPOINT_BY_TYPE = Object.freeze({
   top: '/topstories.json',
   new: '/newstories.json',
@@ -21,6 +23,7 @@ const FEED_ENDPOINT_BY_TYPE = Object.freeze({
 
 const UPDATES_ENDPOINT = '/updates.json';
 
+// Pin request behavior so the adapter stays predictable across browsers and avoids credential leakage.
 const FETCH_OPTIONS = Object.freeze({
   method: 'GET',
   mode: 'cors',
@@ -35,15 +38,22 @@ const FETCH_OPTIONS = Object.freeze({
 const ok = (data) => ({ ok: true, data });
 const err = (error) => ({ ok: false, error });
 
+// Narrow guard helpers keep the payload validators readable and deterministic.
 const isObjectRecord = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
+// Positive IDs are the only valid identifiers for HN items and feed entries.
 const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
+// Timestamps and descendants can legitimately be zero, so this guard stays separate.
 const isNonNegativeInteger = (value) => Number.isInteger(value) && value >= 0;
+// Scores may be negative in some datasets, so the validator only checks integer-ness here.
 const isInteger = (value) => Number.isInteger(value);
+// HN nested arrays always contain item IDs, so each entry must pass the positive-ID guard.
 const isIntegerArray = (value) =>
   Array.isArray(value) && value.every((entry) => isPositiveInteger(entry));
+// Response checks stay case-insensitive because servers may vary the charset suffix.
 const isJsonContentType = (value) => value.toLowerCase().includes('application/json');
 
+// Normalize the caller-provided base URL so request assembly never has to special-case slashes.
 const normalizeBaseUrl = (value) => {
   if (typeof value !== 'string') {
     return HN_API_BASE_URL;
@@ -58,6 +68,7 @@ const normalizeBaseUrl = (value) => {
   return trimmedValue.endsWith('/') ? trimmedValue.slice(0, -1) : trimmedValue;
 };
 
+// Preserve useful failure detail while still reducing arbitrary thrown values to strings.
 const toErrorMessage = (value) => {
   if (value instanceof Error) {
     return value.message;
@@ -70,8 +81,10 @@ const toErrorMessage = (value) => {
   return 'Unknown error.';
 };
 
+// Abort is the one expected exceptional fetch path, so it gets a dedicated predicate.
 const isAbortError = (value) => value instanceof Error && value.name === 'AbortError';
 
+// Array validation is shared by feed and update endpoints, so the label keeps error messages specific.
 const validateIdArray = (value, label) => {
   if (!Array.isArray(value)) {
     return err(`${label} must be an array.`);
@@ -84,6 +97,7 @@ const validateIdArray = (value, label) => {
   return ok(value);
 };
 
+// Sanitizing payloads here keeps malformed API data from reaching the cache or callers.
 const validateItemPayload = (value) => {
   if (!isObjectRecord(value)) {
     return err('Item payload must be an object.');
@@ -91,6 +105,7 @@ const validateItemPayload = (value) => {
 
   const item = /** @type {Record<string, unknown>} */ (value);
 
+  // Validate the API shape before it can enter the cache or escape to callers.
   if (!isPositiveInteger(item.id)) {
     return err('Item payload field "id" must be a positive integer.');
   }
@@ -189,6 +204,7 @@ const validateItemPayload = (value) => {
   return ok(sanitizedItem);
 };
 
+// Updates may arrive as either a raw array or an object wrapper, so both shapes are accepted.
 const validateUpdatesPayload = (value) => {
   if (Array.isArray(value)) {
     return validateIdArray(value, 'Updates payload');
@@ -205,20 +221,26 @@ const validateUpdatesPayload = (value) => {
   return validateIdArray(value.items, 'Updates payload field "items"');
 };
 
+// The adapter still wants cache semantics for tests and wiring, so this in-memory store keeps the contract local.
 const createMemoryCache = () => {
   const store = new Map();
 
   return Object.freeze({
+    // Cache reads stay async so this stub matches the StorageInterface shape exactly.
     get: async (key) => (store.has(key) ? ok(store.get(key)) : ok(undefined)),
+    // Writes must never throw into API reads, so the adapter can treat the cache as best-effort.
     set: async (key, value) => {
       store.set(key, value);
       return ok(undefined);
     },
+    // Presence checks let callers short-circuit unnecessary fetches without inspecting values.
     has: async (key) => ok(store.has(key)),
+    // Invalidation is required so stale entries can be cleared when higher layers know better.
     invalidate: async (key) => {
       store.delete(key);
       return ok(undefined);
     },
+    // A global reset keeps test setups deterministic and mirrors the eventual real adapter contract.
     clear: async () => {
       store.clear();
       return ok(undefined);
@@ -226,6 +248,7 @@ const createMemoryCache = () => {
   });
 };
 
+// Consolidate timeout, response, and JSON parsing rules so every endpoint behaves the same way.
 const readJsonResponse = async ({ fetchFn, url, endpointLabel, timeoutMs, allowNotFound }) => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
@@ -263,10 +286,12 @@ const readJsonResponse = async ({ fetchFn, url, endpointLabel, timeoutMs, allowN
 
     return err(`Request to ${endpointLabel} failed: ${toErrorMessage(requestError)}`);
   } finally {
+    // Clear the timeout no matter how the request settles so timers never leak across calls.
     clearTimeout(timeoutId);
   }
 };
 
+// Cache reads are wrapped because cache implementations are allowed to fail without breaking API reads.
 const safeCacheGet = async (cache, key) => {
   try {
     const cacheResult = await cache.get(key);
@@ -281,8 +306,10 @@ const safeCacheGet = async (cache, key) => {
   }
 };
 
+// Cache writes are intentionally best-effort so transport success is never lost to storage issues.
 const safeCacheSet = async (cache, key, value) => {
   try {
+    // Cache writes are best-effort so a broken cache never blocks fresh API data.
     await cache.set(key, value);
   } catch {
     // Cache write failures should not break successful API reads.
@@ -298,6 +325,9 @@ const getFeedEndpoint = (type) => {
 };
 
 /**
+ * Create the Hacker News API adapter with injectable fetch, timeout, and storage dependencies.
+ *
+ * The returned object is intentionally tiny so core use-cases can stay isolated from transport concerns.
  * @param {Object} [options]
  * @param {string=} options.baseUrl
  * @param {number=} options.timeoutMs
@@ -306,14 +336,18 @@ const getFeedEndpoint = (type) => {
  * @returns {ApiInterface}
  */
 export const createHnApiAdapter = (options = {}) => {
+  // Keep the base URL and timeout deterministic even when callers omit configuration.
   const baseUrl = normalizeBaseUrl(options.baseUrl);
   const timeoutMs = isPositiveInteger(options.timeoutMs)
     ? options.timeoutMs
     : DEFAULT_FETCH_TIMEOUT_MS;
+  // Allow dependency injection in tests while still defaulting to the browser fetch implementation.
   const fetchFn = options.fetchFn ?? globalThis.fetch?.bind(globalThis);
+  // Use a built-in in-memory cache by default so repeated item fetches stay cheap in tests.
   const cache = options.cache ?? createMemoryCache();
 
   if (typeof fetchFn !== 'function') {
+    // Surface an explicit Result instead of throwing so callers can handle the environment gap safely.
     const fetchUnavailable = async () => err('Global fetch is not available in this environment.');
 
     return Object.freeze({
@@ -328,13 +362,16 @@ export const createHnApiAdapter = (options = {}) => {
       return err('Item ID must be a positive integer.');
     }
 
+    // Check cache first so repeated item requests do not waste network calls.
     const cachedValueResult = await safeCacheGet(cache, id);
 
     if (cachedValueResult.ok && cachedValueResult.data !== undefined) {
+      // Null entries are cached explicitly so missing items do not keep hitting the network.
       if (cachedValueResult.data === null) {
         return ok(null);
       }
 
+      // Re-validate cached payloads so stale or externally injected data cannot leak through.
       const validatedCachedItem = validateItemPayload(cachedValueResult.data);
 
       if (validatedCachedItem.ok) {
@@ -356,6 +393,7 @@ export const createHnApiAdapter = (options = {}) => {
     }
 
     if (itemResponse.data === null) {
+      // Cache null explicitly so repeated 404 lookups stay cheap.
       await safeCacheSet(cache, id, null);
       return ok(null);
     }
@@ -371,6 +409,7 @@ export const createHnApiAdapter = (options = {}) => {
   };
 
   const getFeedIds = async (type) => {
+    // Reject unsupported feed types before any fetch is attempted.
     const endpoint = getFeedEndpoint(type);
 
     if (endpoint === undefined) {
@@ -389,10 +428,12 @@ export const createHnApiAdapter = (options = {}) => {
       return feedResponse;
     }
 
+    // Feeds must resolve to a strict id array so use-cases can page them safely.
     return validateIdArray(feedResponse.data, `Feed payload for "${type}"`);
   };
 
   const getUpdates = async () => {
+    // Updates use the same transport rules as feeds so throttling and validation stay uniform.
     const updatesResponse = await readJsonResponse({
       fetchFn,
       url: `${baseUrl}${UPDATES_ENDPOINT}`,
@@ -405,6 +446,7 @@ export const createHnApiAdapter = (options = {}) => {
       return updatesResponse;
     }
 
+    // Updates payloads vary slightly by endpoint shape, so normalize both accepted forms.
     return validateUpdatesPayload(updatesResponse.data);
   };
 
