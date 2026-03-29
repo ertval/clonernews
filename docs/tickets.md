@@ -15,7 +15,7 @@ This file strictly tracks the execution of the implementation plan and handles t
 ## Track A — Core, Use Cases, All Tests & Delivery
 *Owner: Dev 1*
 - [-] **TA-1:** HN API Adapter (validated; cache adapter remains Track C scope)
-- [ ] **TA-2:** List Items Use Case
+- [x] **TA-2:** List Items Use Case
 - [ ] **TA-3:** Get Item Use Case (comment tree)
 - [ ] **TA-4:** Poll Updates Use Case
 - [ ] **TA-5:** Integration Smoke Tests
