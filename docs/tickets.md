@@ -17,7 +17,7 @@ This file strictly tracks the execution of the implementation plan and handles t
 - [-] **TA-1:** HN API Adapter (validated; cache adapter remains Track C scope)
 - [-] **TA-2:** List Items Use Case (implemented and validated; awaiting TA-1, TC-1, and TC-2 closure)
 - [-] **TA-3:** Get Item Use Case (comment tree; implemented and validated; awaiting TA-1 and TC-1 closure)
-- [ ] **TA-4:** Poll Updates Use Case
+- [-] **TA-4:** Poll Updates Use Case (implemented and validated; awaiting TA-1 and TC-2 closure)
 - [ ] **TA-5:** Integration Smoke Tests
 - [ ] **TA-6:** Audit Traceability Matrix
 - [ ] **TA-7:** E2E Audit Test Suite — Functional & General
