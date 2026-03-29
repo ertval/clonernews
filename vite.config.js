@@ -1,4 +1,6 @@
 // Vite is kept minimal here because the app is a static SPA with a custom base path and test config.
+// Public API: default Vite config export for dev server, build base path, and Vitest options.
+// Constraints: configuration stays framework-agnostic and keeps tests deterministic in Node by default.
 import { defineConfig } from 'vite';
 
 export default defineConfig({

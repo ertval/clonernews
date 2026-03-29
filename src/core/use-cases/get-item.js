@@ -1,3 +1,7 @@
+// This use case resolves a root Hacker News item and its comment tree into a deterministic Result payload.
+// The public API is createGetItemUseCase, which returns an async executor for stories, jobs, and polls.
+// The implementation stays pure by depending only on the injected API contract and by avoiding DOM access.
+
 /**
  * @template T
  * @typedef {{ ok: true, data: T } | { ok: false, error: string }} Result
@@ -36,12 +40,16 @@
 
 export const MAX_COMMENT_TREE_DEPTH = 5;
 export const DEFAULT_GET_ITEM_MAX_DEPTH = MAX_COMMENT_TREE_DEPTH;
+export const GET_ITEM_FETCH_CONCURRENCY_CAP = 6;
 
+// Small Result constructors keep success/error return shapes consistent across all branches.
 const ok = (data) => ({ ok: true, data });
 const err = (error) => ({ ok: false, error });
 
+// Positive-integer validation protects recursion, pagination, and adapter calls from invalid IDs.
 const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
 
+// Unknown thrown values are normalized to stable strings so callers always receive predictable errors.
 const toErrorMessage = (value) => {
   if (value instanceof Error && value.message.length > 0) {
     return value.message;
@@ -54,6 +62,7 @@ const toErrorMessage = (value) => {
   return 'Unknown error.';
 };
 
+// Newest-first ordering is stable by timestamp, then by ID for deterministic ties.
 const compareNewestFirstItems = (left, right) => {
   const timeDiff = (right.time ?? 0) - (left.time ?? 0);
 
@@ -67,13 +76,112 @@ const compareNewestFirstItems = (left, right) => {
 const compareNewestFirstNodes = (left, right) => compareNewestFirstItems(left.item, right.item);
 
 /**
- * @param {ApiInterface} api
+ * @param {number} maxConcurrent
+ * @returns {(task: () => Promise<unknown>) => Promise<unknown>}
+ */
+const createConcurrencyLimiter = (maxConcurrent) => {
+  // Active count tracks in-flight work so the limiter enforces a strict upper bound.
+  let activeCount = 0;
+  // Queue entries are resolver callbacks waiting for the next available execution slot.
+  const waitingResolvers = [];
+
+  const runNext = () => {
+    // No-op when capacity is full or no queued work exists.
+    if (activeCount >= maxConcurrent || waitingResolvers.length === 0) {
+      return;
+    }
+
+    // Reserve a slot before waking the next queued waiter to avoid double-claim races.
+    activeCount += 1;
+    const resolveNext = waitingResolvers.shift();
+    resolveNext();
+  };
+
+  const acquire = async () => {
+    // Fast path takes an available slot immediately.
+    if (activeCount < maxConcurrent) {
+      activeCount += 1;
+      return;
+    }
+
+    // Otherwise queue until release() wakes this waiter.
+    await new Promise((resolve) => {
+      waitingResolvers.push(resolve);
+    });
+  };
+
+  const release = () => {
+    // Releasing a slot immediately triggers the next queued task, if any.
+    activeCount -= 1;
+    runNext();
+  };
+
+  return async (task) => {
+    await acquire();
+
+    try {
+      return await task();
+    } finally {
+      release();
+    }
+  };
+};
+
+/**
+ * @template T
+ * @param {number[]} ids
+ * @param {(id: number) => Promise<Result<T | null>>} resolveById
+ * @returns {Promise<Result<T[]>>}
+ */
+const collectResolvedItemsInBatches = async (ids, resolveById) => {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return ok([]);
+  }
+
+  let collectedItems = [];
+
+  // Chunking keeps all comment and poll-option retrieval aligned with the global max-six request rule.
+  for (let index = 0; index < ids.length; index += GET_ITEM_FETCH_CONCURRENCY_CAP) {
+    const batchIds = ids.slice(index, index + GET_ITEM_FETCH_CONCURRENCY_CAP);
+    const batchResults = await Promise.all(batchIds.map((id) => resolveById(id)));
+
+    const batchCollectedItemsResult = batchResults.reduce((accumulator, itemResult) => {
+      if (!accumulator.ok) {
+        return accumulator;
+      }
+
+      // First error short-circuits the batch so callers keep the original failure cause.
+      if (!itemResult.ok) {
+        return itemResult;
+      }
+
+      // Null entries represent missing/deleted items and are intentionally skipped.
+      if (itemResult.data === null) {
+        return accumulator;
+      }
+
+      // Immutable accumulation avoids hidden mutations between reduce iterations.
+      return ok([...accumulator.data, itemResult.data]);
+    }, ok([]));
+
+    if (!batchCollectedItemsResult.ok) {
+      return batchCollectedItemsResult;
+    }
+
+    collectedItems = [...collectedItems, ...batchCollectedItemsResult.data];
+  }
+
+  return ok(collectedItems);
+};
+
+/**
+ * @param {(id: number) => Promise<Result<HnItem | null>>} getItemById
  * @param {number} id
  * @param {string} itemLabel
  * @returns {Promise<Result<HnItem | null>>}
  */
-const fetchItemById = async (api, id, itemLabel) => {
-  const itemResult = await api.getItem(id);
+const fetchItemById = async (getItemById, id, itemLabel) => {
+  const itemResult = await getItemById(id);
 
   if (!itemResult.ok) {
     return err(`Failed to fetch ${itemLabel} ${id}: ${itemResult.error}`);
@@ -96,6 +204,10 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
   }
 
   const depthLimit = Math.min(maxDepth, MAX_COMMENT_TREE_DEPTH);
+  // A single limiter instance keeps total in-flight getItem calls bounded across all recursion branches.
+  const runWithFetchLimit = createConcurrencyLimiter(GET_ITEM_FETCH_CONCURRENCY_CAP);
+  const getItemById = async (id) =>
+    /** @type {Promise<Result<HnItem | null>>} */ (runWithFetchLimit(() => api.getItem(id)));
 
   /**
    * @param {number[]} commentIds
@@ -104,13 +216,15 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
    * @returns {Promise<Result<TreeNode[]>>}
    */
   const buildCommentForest = async (commentIds, parentId, depth) => {
+    // Guard clauses keep recursion bounded and avoid extra adapter work on empty branches.
     if (!Array.isArray(commentIds) || commentIds.length === 0 || depth > depthLimit) {
       return ok([]);
     }
 
-    const commentNodeResults = await Promise.all(
-      commentIds.map(async (commentId) => {
-        const commentResult = await fetchItemById(api, commentId, 'comment');
+    const commentNodesResult = await collectResolvedItemsInBatches(
+      commentIds,
+      async (commentId) => {
+        const commentResult = await fetchItemById(getItemById, commentId, 'comment');
 
         if (!commentResult.ok) {
           return commentResult;
@@ -146,30 +260,15 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
           item: commentWithParent,
           comments: nestedCommentsResult.data,
         });
-      }),
+      },
     );
 
-    const commentsResult = commentNodeResults.reduce((accumulator, nodeResult) => {
-      if (!accumulator.ok) {
-        return accumulator;
-      }
-
-      if (!nodeResult.ok) {
-        return nodeResult;
-      }
-
-      if (nodeResult.data === null) {
-        return accumulator;
-      }
-
-      return ok([...accumulator.data, nodeResult.data]);
-    }, ok([]));
-
-    if (!commentsResult.ok) {
-      return commentsResult;
+    if (!commentNodesResult.ok) {
+      return commentNodesResult;
     }
 
-    return ok(commentsResult.data.toSorted(compareNewestFirstNodes));
+    // Sorting once at the end keeps each depth level deterministic without extra work during traversal.
+    return ok(commentNodesResult.data.toSorted(compareNewestFirstNodes));
   };
 
   /**
@@ -182,7 +281,7 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
     }
 
     try {
-      const rootItemResult = await fetchItemById(api, id, 'item');
+      const rootItemResult = await fetchItemById(getItemById, id, 'item');
 
       if (!rootItemResult.ok) {
         return rootItemResult;
@@ -194,27 +293,11 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
 
       const rootItem = rootItemResult.data;
 
-      const pollPartsResult = Array.isArray(rootItem.parts)
-        ? await Promise.all(
-            rootItem.parts.map((partId) => fetchItemById(api, partId, 'poll option')),
+      const resolvedPartsResult = Array.isArray(rootItem.parts)
+        ? await collectResolvedItemsInBatches(rootItem.parts, (partId) =>
+            fetchItemById(getItemById, partId, 'poll option'),
           )
-        : [];
-
-      const resolvedPartsResult = pollPartsResult.reduce((accumulator, partResult) => {
-        if (!accumulator.ok) {
-          return accumulator;
-        }
-
-        if (!partResult.ok) {
-          return partResult;
-        }
-
-        if (partResult.data === null) {
-          return accumulator;
-        }
-
-        return ok([...accumulator.data, partResult.data]);
-      }, ok([]));
+        : ok([]);
 
       if (!resolvedPartsResult.ok) {
         return err(resolvedPartsResult.error);

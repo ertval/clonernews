@@ -35,7 +35,9 @@
  * @returns {Promise<Result<ListItemsOutput>>}
  */
 
+// Ticket TA-2 sets a default page size of twenty items for deterministic pagination windows.
 export const DEFAULT_LIST_ITEMS_LIMIT = 20;
+// The six-request cap aligns with API-discipline rules and protects upstream endpoints from bursts.
 export const ITEM_FETCH_CONCURRENCY_CAP = 6;
 
 // The supported feed types mirror the API contract so invalid requests fail before any adapter call.
@@ -82,13 +84,20 @@ export const createListItemsUseCase = ({ api } = {}) => {
    * @param {ListItemsInput} input
    * @returns {Promise<Result<ListItemsOutput>>}
    */
-  const execute = async ({ type, page = 1, limit = DEFAULT_LIST_ITEMS_LIMIT } = {}) => {
+  const execute = async (input) => {
     // The use case depends on the API contract, so fail fast if wiring is incomplete.
     if (!api || typeof api.getFeedIds !== 'function' || typeof api.getItem !== 'function') {
       return err(
         'List items use case requires an API adapter with getFeedIds and getItem methods.',
       );
     }
+
+    // Null and primitive inputs are rejected before destructuring so the executor always returns a Result.
+    if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+      return err('List items use case expects an input object.');
+    }
+
+    const { type, page = 1, limit = DEFAULT_LIST_ITEMS_LIMIT } = input;
 
     // Invalid feed types are rejected up front so no downstream fetch work is wasted.
     if (!isFeedType(type)) {
@@ -154,6 +163,7 @@ export const createListItemsUseCase = ({ api } = {}) => {
             return accumulator;
           }
 
+          // Copy-on-write accumulation keeps reducer state immutable across all batch iterations.
           return ok([...accumulator.data, itemResult.data]);
         }, ok([]));
 

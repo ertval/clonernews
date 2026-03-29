@@ -1,6 +1,8 @@
+// This adapter isolates Hacker News transport concerns so core code only sees validated Result objects.
+// The public API is createHnApiAdapter, which hides fetch, cache, timeout, and payload validation details.
+// The module stays infra-only so core use cases never depend on transport concerns or DOM APIs.
 import { isHnItemType } from '../core/entities/item.js';
 
-// This adapter isolates Hacker News transport concerns so core code only sees validated Result objects.
 /**
  * @template T
  * @typedef {{ ok: true, data: T } | { ok: false, error: string }} Result
@@ -21,6 +23,7 @@ const FEED_ENDPOINT_BY_TYPE = Object.freeze({
   job: '/jobstories.json',
 });
 
+// Updates live on a dedicated endpoint so callers do not need endpoint-string duplication.
 const UPDATES_ENDPOINT = '/updates.json';
 
 // Pin request behavior so the adapter stays predictable across browsers and avoids credential leakage.
@@ -66,6 +69,33 @@ const normalizeBaseUrl = (value) => {
   }
 
   return trimmedValue.endsWith('/') ? trimmedValue.slice(0, -1) : trimmedValue;
+};
+
+// Transport policy is HTTPS-only, with localhost HTTP allowed for local development and tests.
+const validateBaseUrl = (value) => {
+  const normalizedBaseUrl = normalizeBaseUrl(value);
+
+  let parsedBaseUrl;
+
+  try {
+    parsedBaseUrl = new URL(normalizedBaseUrl);
+  } catch {
+    return err('Base URL must be a valid absolute URL.');
+  }
+
+  const isLocalhost =
+    parsedBaseUrl.hostname === 'localhost' ||
+    parsedBaseUrl.hostname === '127.0.0.1' ||
+    parsedBaseUrl.hostname === '::1' ||
+    parsedBaseUrl.hostname === '[::1]';
+  const isHttps = parsedBaseUrl.protocol === 'https:';
+  const isLocalHttp = isLocalhost && parsedBaseUrl.protocol === 'http:';
+
+  if (!isHttps && !isLocalHttp) {
+    return err('Base URL must use HTTPS (HTTP is allowed only for localhost testing).');
+  }
+
+  return ok(normalizedBaseUrl);
 };
 
 // Preserve useful failure detail while still reducing arbitrary thrown values to strings.
@@ -302,6 +332,7 @@ const safeCacheGet = async (cache, key) => {
 
     return ok(cacheResult.data);
   } catch {
+    // Cache read faults are intentionally ignored so transport reads remain available.
     return ok(undefined);
   }
 };
@@ -321,6 +352,7 @@ const getFeedEndpoint = (type) => {
     return undefined;
   }
 
+  // Direct map lookup keeps allowed feed types centralized in one immutable table.
   return FEED_ENDPOINT_BY_TYPE[type];
 };
 
@@ -337,7 +369,7 @@ const getFeedEndpoint = (type) => {
  */
 export const createHnApiAdapter = (options = {}) => {
   // Keep the base URL and timeout deterministic even when callers omit configuration.
-  const baseUrl = normalizeBaseUrl(options.baseUrl);
+  const baseUrlResult = validateBaseUrl(options.baseUrl);
   const timeoutMs = isPositiveInteger(options.timeoutMs)
     ? options.timeoutMs
     : DEFAULT_FETCH_TIMEOUT_MS;
@@ -345,6 +377,18 @@ export const createHnApiAdapter = (options = {}) => {
   const fetchFn = options.fetchFn ?? globalThis.fetch?.bind(globalThis);
   // Use a built-in in-memory cache by default so repeated item fetches stay cheap in tests.
   const cache = options.cache ?? createMemoryCache();
+
+  if (!baseUrlResult.ok) {
+    const invalidBaseUrl = async () => err(baseUrlResult.error);
+
+    return Object.freeze({
+      getItem: invalidBaseUrl,
+      getFeedIds: invalidBaseUrl,
+      getUpdates: invalidBaseUrl,
+    });
+  }
+
+  const baseUrl = baseUrlResult.data;
 
   if (typeof fetchFn !== 'function') {
     // Surface an explicit Result instead of throwing so callers can handle the environment gap safely.

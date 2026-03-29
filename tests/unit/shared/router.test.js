@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 // Router tests need a browser-like target because hash navigation and events are DOM-driven.
+// Public API under test: createHashRouter parseRoute, subscribe, navigate, start, and stop behavior.
+// Constraints: route assertions stay hash-based and avoid coupling to feature-view rendering details.
 import { describe, expect, it } from 'vitest';
 
 import { createHashRouter } from '../../../src/shared/router.js';

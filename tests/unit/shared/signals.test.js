@@ -1,4 +1,6 @@
 // Signal tests prove the tiny reactive primitive still behaves predictably under dependency changes.
+// Public API under test: createSignal, createEffect, and createComputed semantics.
+// Constraints: tests stay synchronous and deterministic so dependency tracking regressions are easy to isolate.
 import { describe, expect, it } from 'vitest';
 
 import { createComputed, createEffect, createSignal } from '../../../src/shared/signals.js';

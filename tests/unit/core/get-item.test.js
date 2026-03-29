@@ -1,3 +1,6 @@
+// These tests pin the TA-3 item-tree contract so Track A can refactor recursion without breaking behavior.
+// Public coverage focuses on comment-tree assembly, poll-part resolution, and Result error propagation.
+// The fixture helpers normalize multiple result shapes emitted by the use case under test.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const USE_CASE_MODULE_PATH = '../../../src/core/use-cases/get-item.js';
@@ -5,8 +8,10 @@ const USE_CASE_MODULE_PATH = '../../../src/core/use-cases/get-item.js';
 const ok = (data) => ({ ok: true, data });
 const err = (error) => ({ ok: false, error });
 
+// Tree helpers accept multiple node shapes so assertions can stay stable through internal refactors.
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
+// Structured cloning keeps fixture reuse safe by preventing accidental in-test mutation.
 const cloneValue = (value) => {
   if (typeof structuredClone === 'function') {
     return structuredClone(value);
@@ -15,6 +20,7 @@ const cloneValue = (value) => {
   return JSON.parse(JSON.stringify(value));
 };
 
+// Node payload normalization supports legacy return envelopes without weakening assertions.
 const getNodePayload = (node) => {
   if (!node || typeof node !== 'object') {
     return node;
@@ -23,6 +29,7 @@ const getNodePayload = (node) => {
   return node.item ?? node.comment ?? node.data ?? node;
 };
 
+// Children extraction normalizes shape differences between adapter outputs and use-case tree nodes.
 const getNodeChildren = (node) => {
   if (!node || typeof node !== 'object') {
     return [];
@@ -44,11 +51,13 @@ const getNodeChildren = (node) => {
   return asArray(payloadChildren);
 };
 
+// ID extraction centralizes node-shape handling so tree traversals stay concise.
 const getNodeId = (node) => {
   const payload = getNodePayload(node);
   return payload?.id;
 };
 
+// Depth-first lookup mirrors how callers consume nested comments by ID.
 const findNodeById = (nodes, targetId) => {
   for (const node of nodes) {
     if (getNodeId(node) === targetId) {
@@ -65,6 +74,7 @@ const findNodeById = (nodes, targetId) => {
   return null;
 };
 
+// Flattening IDs provides a compact way to assert depth-limit behavior in the final tree.
 const collectNodeIds = (nodes) => {
   const collected = [];
 
@@ -85,6 +95,7 @@ const collectNodeIds = (nodes) => {
   return collected;
 };
 
+// Poll options can be attached in different property shapes, so extraction stays defensive.
 const extractAttachedPollPartIds = (resultData) => {
   const candidateCollections = [
     resultData?.item?.parts,
@@ -107,6 +118,14 @@ const extractAttachedPollPartIds = (resultData) => {
   return [];
 };
 
+// Microtask flushing lets concurrency tests observe batching boundaries between Promise.all chunks.
+const flushMicrotasks = async (turns = 4) => {
+  for (let index = 0; index < turns; index += 1) {
+    await Promise.resolve();
+  }
+};
+
+// Deterministic API fixtures keep test behavior stable while still exercising real use-case flows.
 const createDeterministicApi = (itemsById) => ({
   getItem: vi.fn(async (id) => {
     if (!itemsById.has(id)) {
@@ -158,6 +177,7 @@ const createGetItemInvoker = async (api) => {
   throw new Error('Expected get-item factory to return a function or an object with execute().');
 };
 
+// Scenario runner centralizes factory wiring so individual tests stay focused on behavior assertions.
 const runGetItem = async ({ api, id }) => {
   const getItem = await createGetItemInvoker(api);
   return getItem(id);
@@ -359,6 +379,84 @@ describe('get-item use case', () => {
     const attachedPartIds = extractAttachedPollPartIds(result.data);
     expect(attachedPartIds).toEqual(expect.arrayContaining([301, 302]));
     expect(attachedPartIds).toHaveLength(2);
+  });
+
+  it('never exceeds 6 concurrent in-flight comment fetches', async () => {
+    const rootId = 60;
+    const topLevelCommentIds = Array.from({ length: 6 }, (_, index) => 601 + index);
+    const childCommentIdsByParent = new Map(
+      topLevelCommentIds.map((parentId, parentIndex) => [
+        parentId,
+        Array.from({ length: 6 }, (_, childIndex) => 701 + parentIndex * 6 + childIndex),
+      ]),
+    );
+    const pendingResolves = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const api = {
+      getItem: vi.fn((id) => {
+        if (id === rootId) {
+          return Promise.resolve(
+            ok({
+              id: rootId,
+              type: 'story',
+              time: 6_000,
+              title: 'Concurrency root',
+              kids: topLevelCommentIds,
+            }),
+          );
+        }
+
+        const nestedKids = childCommentIdsByParent.get(id) ?? [];
+
+        return new Promise((resolve) => {
+          inFlight += 1;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+
+          pendingResolves.push(() => {
+            inFlight -= 1;
+            resolve(
+              ok({
+                id,
+                type: 'comment',
+                time: id,
+                kids: nestedKids,
+              }),
+            );
+          });
+        });
+      }),
+    };
+
+    const getItem = await createGetItemInvoker(api);
+    const resultPromise = getItem(rootId);
+
+    await flushMicrotasks();
+    expect(maxInFlight).toBeLessThanOrEqual(6);
+
+    // Releasing pending requests in waves simulates deep-tree expansion under load.
+    let releasedCount = 0;
+    const expectedResolvedRequests = 42;
+
+    for (
+      let iteration = 0;
+      iteration < 200 && releasedCount < expectedResolvedRequests;
+      iteration += 1
+    ) {
+      await flushMicrotasks();
+      for (const release of pendingResolves.splice(0, pendingResolves.length)) {
+        release();
+        releasedCount += 1;
+      }
+    }
+
+    const result = await resultPromise;
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.data.comments).toHaveLength(6);
+    expect(releasedCount).toBe(expectedResolvedRequests);
+    expect(maxInFlight).toBe(6);
   });
 
   it('enforces a strict comment recursion max depth of 5', async () => {
