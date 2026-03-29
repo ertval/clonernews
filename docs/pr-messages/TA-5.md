@@ -22,6 +22,7 @@
 - Added TA-5 integration smoke coverage that composes the HN adapter and Track A use-cases with fetch mocked at the network boundary.
 - Added an integration scenario for fresh feed load: fetch IDs, batch item resolution, and deterministic newest-to-oldest result ordering.
 - Added an integration scenario for second load behavior that verifies cache hits prevent redundant re-fetch.
+- Added an integration scenario for get-item behavior that validates comment-tree sorting and parent ID propagation through real adapter wiring.
 - Added an integration scenario for live-update diff behavior across two poll cycles.
 - Kept TA-5 scope test-only and non-DOM, focused on cross-module wiring correctness.
 
@@ -34,7 +35,7 @@
 - `npm run check` passed.
 - `npm test` passed.
 - `npm test -- tests/unit/core/integration-smoke.test.js` passed.
-- Test summary at commit time: 10 files, 38 tests passing in full suite.
+- Test summary at commit time: 10 files, 67 tests passing in full suite.
 
 ## Audit questions affected
 - Direct evidence: `AUDIT-G-02` (posts displayed newest-to-oldest) through integration ordering assertions.
