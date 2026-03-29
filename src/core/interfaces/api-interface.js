@@ -1,3 +1,4 @@
+// The API interface defines the transport contract that infra adapters must satisfy without exposing fetch details.
 /**
  * @template T
  * @typedef {{ ok: true, data: T } | { ok: false, error: string }} Result

@@ -14,8 +14,8 @@ This file strictly tracks the execution of the implementation plan and handles t
 
 ## Track A — Core, Use Cases, All Tests & Delivery
 *Owner: Dev 1*
-- [ ] **TA-1:** HN API Adapter
-- [ ] **TA-2:** List Items Use Case
+- [-] **TA-1:** HN API Adapter (validated; cache adapter remains Track C scope)
+- [x] **TA-2:** List Items Use Case
 - [ ] **TA-3:** Get Item Use Case (comment tree)
 - [ ] **TA-4:** Poll Updates Use Case
 - [ ] **TA-5:** Integration Smoke Tests
@@ -47,3 +47,4 @@ This file strictly tracks the execution of the implementation plan and handles t
 - Before starting a ticket, change `[ ]` to `[-]` and optionally note the working branch next to the ticket name.
 - Upon merging to main, change `[-]` to `[x]`.
 - Phase 0 scaffold has been bootstrapped in the workspace, including the starter README and shared utility tests.
+- TA-1 is currently test-backed and formatting-clean, but it intentionally uses a placeholder cache adapter until TC-1 is implemented.

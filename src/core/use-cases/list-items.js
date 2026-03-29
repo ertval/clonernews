@@ -1,3 +1,7 @@
+// This use case turns a feed type plus pagination inputs into a sorted page of Hacker News items.
+// The public API is the createListItemsUseCase factory, which returns an async executor that always resolves to a Result object.
+// The implementation stays pure by depending only on the injected API contract and by avoiding DOM or fetch access.
+
 /**
  * @template T
  * @typedef {{ ok: true, data: T } | { ok: false, error: string }} Result
@@ -34,14 +38,18 @@
 export const DEFAULT_LIST_ITEMS_LIMIT = 20;
 export const ITEM_FETCH_CONCURRENCY_CAP = 6;
 
+// The supported feed types mirror the API contract so invalid requests fail before any adapter call.
 const FEED_TYPES = Object.freeze(['top', 'new', 'ask', 'show', 'job']);
 
+// Result helpers keep the control flow readable without repeating object literals.
 const ok = (data) => ({ ok: true, data });
 const err = (error) => ({ ok: false, error });
 
+// Pagination and feed validation stay strict so the use case remains deterministic.
 const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
 const isFeedType = (value) => FEED_TYPES.includes(value);
 
+// Unknown thrown values are collapsed to user-safe strings so callers always receive a Result error.
 const toErrorMessage = (value) => {
   if (value instanceof Error && value.message.length > 0) {
     return value.message;
@@ -54,6 +62,7 @@ const toErrorMessage = (value) => {
   return 'Unknown error.';
 };
 
+// Newer items should sort first, with IDs acting as a deterministic tie-break when timestamps match.
 const compareNewestFirst = (left, right) => {
   const timeDiff = (right.time ?? 0) - (left.time ?? 0);
 
@@ -74,49 +83,62 @@ export const createListItemsUseCase = ({ api } = {}) => {
    * @returns {Promise<Result<ListItemsOutput>>}
    */
   const execute = async ({ type, page = 1, limit = DEFAULT_LIST_ITEMS_LIMIT } = {}) => {
+    // The use case depends on the API contract, so fail fast if wiring is incomplete.
     if (!api || typeof api.getFeedIds !== 'function' || typeof api.getItem !== 'function') {
       return err(
         'List items use case requires an API adapter with getFeedIds and getItem methods.',
       );
     }
 
+    // Invalid feed types are rejected up front so no downstream fetch work is wasted.
     if (!isFeedType(type)) {
       return err('Invalid feed type. Expected one of: top, new, ask, show, job.');
     }
 
+    // Page must stay positive so offset math never produces negative slices.
     if (!isPositiveInteger(page)) {
       return err('Invalid page. Page must be a positive integer.');
     }
 
+    // Limit must also stay positive so the use case never returns empty windows by accident.
     if (!isPositiveInteger(limit)) {
       return err('Invalid limit. Limit must be a positive integer.');
     }
+
     try {
+      // Feed IDs define the canonical order window, so pagination starts from the ID list itself.
       const feedIdsResult = await api.getFeedIds(type);
 
       if (!feedIdsResult.ok) {
         return err(feedIdsResult.error);
       }
 
+      // Defensive validation keeps malformed adapter payloads from breaking pagination math.
       if (!Array.isArray(feedIdsResult.data)) {
         return err('Feed ID result payload is invalid.');
       }
 
       const feedIds = feedIdsResult.data;
+      // Offset math is derived from the requested page so the same page always maps to the same slice.
       const offset = (page - 1) * limit;
       const pageIds = feedIds.slice(offset, offset + limit);
+      // hasMore is computed from the source list size, not from the fetched item count.
       const hasMore = offset + limit < feedIds.length;
 
+      // Empty slices can return immediately without touching the item endpoint.
       if (pageIds.length === 0) {
         return ok({ items: [], hasMore });
       }
 
       let collectedItems = [];
 
+      // Chunking keeps the item endpoint concurrency bounded to avoid request bursts.
       for (let index = 0; index < pageIds.length; index += ITEM_FETCH_CONCURRENCY_CAP) {
         const batchIds = pageIds.slice(index, index + ITEM_FETCH_CONCURRENCY_CAP);
+        // Promise.all stays safe here because each batch is intentionally capped at six requests.
         const batchResults = await Promise.all(batchIds.map((id) => api.getItem(id)));
 
+        // Batch reduction preserves the original page order while skipping null items.
         const batchItemsResult = batchResults.reduce((accumulator, itemResult, batchIndex) => {
           if (!accumulator.ok) {
             return accumulator;
@@ -139,12 +161,15 @@ export const createListItemsUseCase = ({ api } = {}) => {
           return batchItemsResult;
         }
 
+        // The collected list accumulates all successful batch results before the final sort.
         collectedItems = [...collectedItems, ...batchItemsResult.data];
       }
 
+      // Sorting happens after collection so the final page is always newest-first regardless of fetch order.
       const sortedItems = collectedItems.toSorted(compareNewestFirst);
       return ok({ items: sortedItems, hasMore });
     } catch (unexpectedError) {
+      // Unexpected exceptions are normalized into Result errors so callers never have to catch here.
       return err(`Failed to list items: ${toErrorMessage(unexpectedError)}`);
     }
   };

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <!-- Static shell metadata stays simple so Vite can hydrate the SPA without runtime head management. -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
@@ -11,6 +12,7 @@
     <title>clonernews</title>
   </head>
   <body>
+    <!-- The boot screen gives the scaffold a polished initial state before feature routing takes over. -->
     <div id="app">
       <main class="boot-screen" aria-labelledby="boot-title">
         <p class="eyebrow">Phase 0 scaffold</p>
@@ -31,6 +33,7 @@
         </p>
       </main>
     </div>
+    <!-- The SPA entry remains a module so feature code can be loaded with native ESM semantics. -->
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
