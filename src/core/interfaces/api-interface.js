@@ -1,3 +1,6 @@
+// The API interface defines the transport contract that infra adapters must satisfy without exposing fetch details.
+// It keeps core use cases decoupled from the HN transport layer and from any browser or DOM APIs.
+// The exported method-name list is used as a narrow contract check in adapters and tests.
 /**
  * @template T
  * @typedef {{ ok: true, data: T } | { ok: false, error: string }} Result
@@ -31,4 +34,5 @@
  * @property {GetUpdates} getUpdates
  */
 
+// Method-name metadata is exported so adapter conformance checks can stay declarative.
 export const API_METHOD_NAMES = Object.freeze(['getItem', 'getFeedIds', 'getUpdates']);
