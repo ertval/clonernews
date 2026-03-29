@@ -36,6 +36,8 @@
 - `npm test` passed.
 - `npm test -- tests/unit/core/get-item.test.js` passed.
 - Test summary at commit time: 8 files, 30 tests passing in full suite.
+- Re-audit validation (2026-03-29): `npm test -- tests/unit/core/get-item.test.js tests/unit/core/list-items.test.js tests/unit/infra/hn-api-adapter.test.js` passed (3 files, 44 tests).
+- Re-audit validation (2026-03-29): `npm test` passed (8 files, 55 tests).
 
 ## Audit questions affected
 - `AUDIT-F-05`: directly supported by newest-to-oldest ordering at each comment-tree level.

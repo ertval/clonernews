@@ -38,6 +38,7 @@
  * @returns {Promise<Result<GetItemOutput>>}
  */
 
+// Depth constants are exported so tests and future callers share one authoritative recursion policy.
 export const MAX_COMMENT_TREE_DEPTH = 5;
 export const DEFAULT_GET_ITEM_MAX_DEPTH = MAX_COMMENT_TREE_DEPTH;
 export const GET_ITEM_FETCH_CONCURRENCY_CAP = 6;
@@ -73,6 +74,7 @@ const compareNewestFirstItems = (left, right) => {
   return right.id - left.id;
 };
 
+// Node-level comparator delegates to item comparator so ordering logic stays single-sourced.
 const compareNewestFirstNodes = (left, right) => compareNewestFirstItems(left.item, right.item);
 
 /**
@@ -145,6 +147,7 @@ const collectResolvedItemsInBatches = async (ids, resolveById) => {
     const batchIds = ids.slice(index, index + GET_ITEM_FETCH_CONCURRENCY_CAP);
     const batchResults = await Promise.all(batchIds.map((id) => resolveById(id)));
 
+    // Reducer composes the batch into one Result so callers can handle success/failure uniformly.
     const batchCollectedItemsResult = batchResults.reduce((accumulator, itemResult) => {
       if (!accumulator.ok) {
         return accumulator;
@@ -168,6 +171,7 @@ const collectResolvedItemsInBatches = async (ids, resolveById) => {
       return batchCollectedItemsResult;
     }
 
+    // Batch results are appended immutably so ordering stays deterministic across chunks.
     collectedItems = [...collectedItems, ...batchCollectedItemsResult.data];
   }
 
@@ -195,10 +199,12 @@ const fetchItemById = async (getItemById, id, itemLabel) => {
  * @returns {GetItemUseCase}
  */
 export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPTH } = {}) => {
+  // Wiring guard keeps misconfigured dependency injection from reaching runtime traversal paths.
   if (!api || typeof api.getItem !== 'function') {
     return async () => err('Get item use case requires an API adapter with a getItem method.');
   }
 
+  // Invalid maxDepth is rejected immediately so recursion semantics remain explicit and predictable.
   if (!isPositiveInteger(maxDepth)) {
     return async () => err('Invalid max depth. maxDepth must be a positive integer.');
   }
@@ -206,6 +212,7 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
   const depthLimit = Math.min(maxDepth, MAX_COMMENT_TREE_DEPTH);
   // A single limiter instance keeps total in-flight getItem calls bounded across all recursion branches.
   const runWithFetchLimit = createConcurrencyLimiter(GET_ITEM_FETCH_CONCURRENCY_CAP);
+  // Adapter calls are wrapped so every fetch in this use case goes through one global concurrency gate.
   const getItemById = async (id) =>
     /** @type {Promise<Result<HnItem | null>>} */ (runWithFetchLimit(() => api.getItem(id)));
 
@@ -213,17 +220,24 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
    * @param {number[]} commentIds
    * @param {number} parentId
    * @param {number} depth
+   * @param {Set<number>} ancestorIds
    * @returns {Promise<Result<TreeNode[]>>}
    */
-  const buildCommentForest = async (commentIds, parentId, depth) => {
+  const buildCommentForest = async (commentIds, parentId, depth, ancestorIds) => {
     // Guard clauses keep recursion bounded and avoid extra adapter work on empty branches.
     if (!Array.isArray(commentIds) || commentIds.length === 0 || depth > depthLimit) {
       return ok([]);
     }
 
+    // Batch resolution reuses shared error/null handling so each recursion level stays consistent.
     const commentNodesResult = await collectResolvedItemsInBatches(
       commentIds,
       async (commentId) => {
+        // Ancestor cycle checks prevent self-referential kids graphs from re-walking the same path.
+        if (ancestorIds.has(commentId)) {
+          return ok(null);
+        }
+
         const commentResult = await fetchItemById(getItemById, commentId, 'comment');
 
         if (!commentResult.ok) {
@@ -231,15 +245,18 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
         }
 
         if (commentResult.data === null) {
+          // Null comments are skipped so deleted nodes do not pollute the resulting tree.
           return ok(null);
         }
 
+        // Parent-link propagation ensures each comment carries a direct reference for audit checks.
         const commentWithParent = {
           ...commentResult.data,
           parent: parentId,
         };
 
         if (depth >= depthLimit || !Array.isArray(commentWithParent.kids)) {
+          // Depth/leaf exit keeps traversal bounded while still returning the current comment node.
           return ok({
             item: commentWithParent,
             comments: [],
@@ -250,6 +267,7 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
           commentWithParent.kids,
           commentWithParent.id,
           depth + 1,
+          new Set([...ancestorIds, commentWithParent.id]),
         );
 
         if (!nestedCommentsResult.ok) {
@@ -291,8 +309,10 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
         return err(`Item ${id} was not found.`);
       }
 
+      // Root-item caching avoids repeated reads and keeps following branch logic concise.
       const rootItem = rootItemResult.data;
 
+      // Poll options are resolved only when parts exist so non-poll items avoid unnecessary adapter calls.
       const resolvedPartsResult = Array.isArray(rootItem.parts)
         ? await collectResolvedItemsInBatches(rootItem.parts, (partId) =>
             fetchItemById(getItemById, partId, 'poll option'),
@@ -303,12 +323,18 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
         return err(resolvedPartsResult.error);
       }
 
-      const commentsResult = await buildCommentForest(rootItem.kids ?? [], rootItem.id, 1);
+      const commentsResult = await buildCommentForest(
+        rootItem.kids ?? [],
+        rootItem.id,
+        1,
+        new Set([rootItem.id]),
+      );
 
       if (!commentsResult.ok) {
         return commentsResult;
       }
 
+      // The returned root payload keeps parts canonicalized as resolved poll-option items when applicable.
       const itemWithResolvedParts = Array.isArray(rootItem.parts)
         ? {
             ...rootItem,
@@ -323,6 +349,7 @@ export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPT
         comments: commentsResult.data,
       });
     } catch (unexpectedError) {
+      // Throwable adapter/runtime faults are wrapped so callers never rely on exceptions for control flow.
       return err(`Failed to get item ${id}: ${toErrorMessage(unexpectedError)}`);
     }
   };
