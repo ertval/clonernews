@@ -1,13 +1,16 @@
+/* The global stylesheet sets the visual direction for the entire scaffold before feature CSS arrives. */
 @import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;700;800&display=swap");
 @import "./styles/reset.css";
 @import "./styles/tokens.css";
 @import "./styles/animations.css";
 
+/* Color-scheme and font defaults live on the root so every nested component inherits the same baseline. */
 :root {
   color-scheme: dark;
   font-family: var(--font-body);
 }
 
+/* Layered gradients give the empty shell some depth without introducing extra DOM elements. */
 html {
   min-height: 100%;
   background:
@@ -16,6 +19,7 @@ html {
     linear-gradient(180deg, #060816 0%, #0b1020 48%, #090d18 100%);
 }
 
+/* Text smoothing and line-height are centralized here so the boot screen reads cleanly across devices. */
 body {
   min-height: 100vh;
   color: var(--color-text);
@@ -25,10 +29,12 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* The app root fills the viewport so routed content can replace the boot screen without layout jumps. */
 #app {
   min-height: 100vh;
 }
 
+/* The boot screen uses grid layout to keep the startup copy centered and responsive. */
 .boot-screen {
   min-height: 100vh;
   display: grid;
@@ -39,6 +45,7 @@ body {
   padding: 5rem 0;
 }
 
+/* The eyebrow acts as a compact status chip that sets the tone for the rest of the scaffold. */
 .eyebrow {
   display: inline-flex;
   width: fit-content;
@@ -55,6 +62,7 @@ body {
   font-weight: 700;
 }
 
+/* Large display typography gives the scaffold a deliberate editorial feel instead of a generic landing page. */
 .display-title {
   margin: 0;
   color: var(--color-text-strong);
@@ -65,6 +73,7 @@ body {
   text-wrap: balance;
 }
 
+/* Copy blocks stay narrow so the empty-state messaging remains readable on wide screens. */
 .lede,
 .supporting-copy {
   max-width: 38rem;
@@ -73,12 +82,14 @@ body {
   font-size: clamp(1rem, 1.1vw, 1.125rem);
 }
 
+/* Pills provide a quick visual summary of the project stack without requiring interactive UI. */
 .pill-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
 
+/* Pills are styled as soft glass chips so the scaffold looks intentional even before data loads. */
 .pill {
   display: inline-flex;
   align-items: center;

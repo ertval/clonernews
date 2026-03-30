@@ -1,3 +1,4 @@
+/* Design tokens centralize the palette, typography, spacing, and elevation used across the app shell. */
 :root {
   --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
   --font-display: "Fraunces", "Georgia", serif;

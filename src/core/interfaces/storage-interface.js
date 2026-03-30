@@ -1,3 +1,4 @@
+// The storage interface keeps caching abstract so core logic can stay detached from Map or browser storage details.
 /**
  * @template T
  * @typedef {{ ok: true, data: T } | { ok: false, error: string }} Result
