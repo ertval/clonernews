@@ -142,6 +142,7 @@ clonernews/
 ### Phase 0 — Shared Kick-off (all devs, 1 session)
 
 #### T0-1: Project Scaffold
+Status: this workspace now contains the initial scaffold, shared contracts, shared utilities, and starter documentation for Phase 0.
 **Assignee:** Dev 1 (Track A)
 **Description:** Initialize Vite vanilla template, install Biome and essential dev dependencies, configure `biome.json`, add npm scripts, create directory structure skeleton. Configure `vite.config.js` with the correct `base` path.
 **Details:**
