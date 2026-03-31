@@ -10,6 +10,37 @@
 
 The visual direction is deliberate: a dark, editorial-style canvas, warm accents, expressive typography, and lightweight motion. The goal is to feel sharp and readable instead of generic or overfitted to a framework.
 
+## Start Here From Zero
+
+If you are opening this repo fresh, use this order:
+
+1. Install Node.js and npm.
+2. Run `npm ci` from the repository root to install the exact locked dependencies.
+3. Read [AGENTS.md](AGENTS.md) and [docs/README.md](docs/README.md) before changing code.
+4. Start the app with `npm run dev`.
+
+## Scripts And Workflow
+
+Use these scripts as the working loop for this repo:
+
+- `npm run dev` starts the Vite dev server.
+- `npm run check` runs Biome checks.
+- `npm test` runs the Vitest suite.
+- `npm run test:e2e` runs Playwright checks.
+- `npm run build` creates the production bundle.
+- `npm run preview` serves the production build locally.
+- `npm run ci:guards` runs the repository guard scripts.
+- `npm run ci:quality` runs the full quality gate: check, guards, unit tests, e2e, and build.
+- `npm run ci:policy -- --file docs/pr-messages/<name>.md` validates the PR template and architecture boundaries.
+- `npm run ci:all -- --file docs/pr-messages/<name>.md` runs both quality and policy gates.
+
+Suggested workflow:
+
+1. Make changes in `src/features/`, `src/infra/`, or `src/core/` as appropriate.
+2. Run `npm run check` and `npm test` while iterating.
+3. Run `npm run ci:quality` before asking for review.
+4. Keep the repo rules in mind: use vanilla JavaScript only, keep `src/core/` pure, keep I/O in `src/infra/`, and keep UI work inside `src/features/`.
+
 ## 🧱 Architecture
 
 - `src/core/` for pure entities and use cases.
@@ -23,17 +54,6 @@ The visual direction is deliberate: a dark, editorial-style canvas, warm accents
 - Team operating model and PR discipline: [docs/agentic-workflow-guide.md](docs/agentic-workflow-guide.md)
 - Work breakdown, tracks, and dependencies: [docs/implementation-plan.md](docs/implementation-plan.md)
 - Live ticket status and ownership: [docs/tickets.md](docs/tickets.md)
-
-## 🛠️ Scripts
-
-- `npm run dev` starts the Vite dev server.
-- `npm run build` creates the production bundle.
-- `npm run preview` serves the production build locally.
-- `npm run check` runs Biome checks.
-- `npm test` runs the Vitest suite.
-- `npm run ci:quality` runs the full quality gate (`check`, AGENTS guards, unit tests, e2e, build).
-- `npm run ci:policy -- --file docs/pr-messages/<name>.md` validates PR checklist/template and architecture boundaries locally.
-- `npm run ci:all -- --file docs/pr-messages/<name>.md` runs both quality and policy gates.
 
 ## 🚧 Phase 0 status
 
