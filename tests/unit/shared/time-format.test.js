@@ -1,4 +1,6 @@
 // Time formatting tests stay deterministic by pinning both the sample time and the reference instant.
+// Public API under test: formatRelativeTime from the shared time-format module.
+// Constraints: tests use Temporal instants only and avoid locale-unstable assumptions.
 import { Temporal } from '@js-temporal/polyfill';
 import { describe, expect, it } from 'vitest';
 

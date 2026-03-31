@@ -1,4 +1,6 @@
 // The entity tests verify that the pure contract layer exports the expected types and field names.
+// Public API under test: HN_ITEM_TYPES, HN_ITEM_FIELD_NAMES, and isHnItemType from the item entity module.
+// Constraints: assertions stay pure and deterministic without DOM, fetch, or time-dependent behavior.
 import { describe, expect, it } from 'vitest';
 
 import {

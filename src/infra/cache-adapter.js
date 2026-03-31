@@ -1,3 +1,8 @@
+/*
+ * Purpose: Provide an in-memory TTL cache adapter for HN API reads.
+ * Public API: createCacheAdapter({ ttlMs }) returns get, set, has, invalidate, and clear methods.
+ * Implementation notes: The adapter stores only fresh entries and returns Result-shaped outcomes.
+ */
 import { Temporal } from '@js-temporal/polyfill';
 
 const DEFAULT_TTL_MS = 60_000;
@@ -11,43 +16,49 @@ export const createCacheAdapter = ({ ttlMs = DEFAULT_TTL_MS } = {}) => {
 
   const set = async (key, value) => {
     const expiresAt = getNowEpochMilliseconds() + ttlMs;
-    //set here is the built-in method for JS maps (Ik confusing)
-    store.set(key, {
-      value,
-      expiresAt,
-    });
+    // Keep the write isolated so callers never need to manage expiry metadata themselves.
+    store.set(key, { value, expiresAt });
 
     return ok(undefined);
   };
-  //Fetches fresh entries
+
   const get = async (key) => {
+    // Filter expired entries before exposing cached data to callers.
     const entry = getFreshEntry(key);
+
     return ok(entry?.value);
   };
-  //Returns status of entry
+
   const has = async (key) => {
+    // Reuse the same freshness check so presence and retrieval stay consistent.
     const entry = getFreshEntry(key);
+
     return ok(entry !== undefined);
   };
-  //Deletes single entry in store
+
   const invalidate = async (key) => {
+    // Remove a single key so tests and cache misses can force a clean read path.
     store.delete(key);
-    return ok(undefined);
-  };
-  //Clears Store
-  const clear = async () => {
-    store.clear();
+
     return ok(undefined);
   };
 
-  //Helper that allows for only fresh entries to be returned
+  const clear = async () => {
+    // Clear the cache wholesale when the adapter needs a fresh baseline.
+    store.clear();
+
+    return ok(undefined);
+  };
+
   const getFreshEntry = (key) => {
+    // Read once so the freshness decision is based on the same snapshot.
     const entry = store.get(key);
 
     if (entry === undefined) {
       return undefined;
     }
 
+    // Expired entries are removed eagerly so stale data never survives a lookup.
     if (entry.expiresAt < getNowEpochMilliseconds()) {
       store.delete(key);
       return undefined;

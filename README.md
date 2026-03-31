@@ -17,6 +17,13 @@ The visual direction is deliberate: a dark, editorial-style canvas, warm accents
 - `src/shared/` for reusable UI primitives.
 - `src/features/` for feature-local views and controllers.
 
+## 📚 Documentation
+
+- Start here for contribution flow, reading order, and templates: [docs/README.md](docs/README.md)
+- Team operating model and PR discipline: [docs/agentic-workflow-guide.md](docs/agentic-workflow-guide.md)
+- Work breakdown, tracks, and dependencies: [docs/implementation-plan.md](docs/implementation-plan.md)
+- Live ticket status and ownership: [docs/tickets.md](docs/tickets.md)
+
 ## 🛠️ Scripts
 
 - `npm run dev` starts the Vite dev server.

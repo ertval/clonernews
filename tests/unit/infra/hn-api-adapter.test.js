@@ -1,4 +1,6 @@
-// Adapter tests focus on Result shapes, timeout handling, and cache behavior without touching the network.
+// Adapter tests focus on Result shapes, timeout handling, cache behavior, and transport-policy enforcement.
+// The suite exercises the createHnApiAdapter public API via injected fetch mocks only.
+// Constraints: tests stay network-free and validate only observable adapter contracts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createHnApiAdapter } from '../../../src/infra/hn-api-adapter.js';
@@ -38,6 +40,7 @@ const expectOkResult = (result) => {
 };
 
 const expectErrorResult = (result, messagePattern) => {
+  // Error assertions validate both the Result shape and meaningful operator-facing message content.
   expect(result).toHaveProperty('ok', false);
   expect(result).toHaveProperty('error');
   expect(String(result.error)).toMatch(messagePattern);
@@ -176,5 +179,26 @@ describe('hn api adapter', () => {
     expect(firstResult.data).toEqual(item);
     expect(secondResult.data).toEqual(item);
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects insecure non-localhost HTTP base URLs', async () => {
+    // Enforcing HTTPS by default prevents accidental plaintext production transport.
+    const fetchFn = vi.fn(async () => createJsonResponse([1, 2, 3]));
+    const adapter = createHnApiAdapter({ fetchFn, baseUrl: 'http://example.com/v0' });
+    const result = await adapter.getFeedIds('top');
+
+    expectErrorResult(result, /https|localhost/i);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('allows localhost HTTP base URLs for local testing', async () => {
+    // Localhost is the only allowed HTTP exception so local mocks remain easy to run.
+    const fetchFn = vi.fn(async () => createJsonResponse([10, 20, 30]));
+    const adapter = createHnApiAdapter({ fetchFn, baseUrl: 'http://localhost:4010/v0' });
+    const result = await adapter.getFeedIds('top');
+
+    expectOkResult(result);
+    expect(result.data).toEqual([10, 20, 30]);
+    expect(String(fetchFn.mock.calls[0][0])).toContain('http://localhost:4010/v0/topstories.json');
   });
 });
