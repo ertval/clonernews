@@ -16,7 +16,7 @@ This file strictly tracks the execution of the implementation plan and handles t
 *Owner: Dev 1*
 - [x] **TA-1:** HN API Adapter (validated and integrated with `src/infra/cache-adapter.js`)
 - [x] **TA-2:** List Items Use Case
-- [-] **TA-3:** Get Item Use Case (comment tree; implemented and validated; awaiting TA-1 and TC-1 closure)
+- [x] **TA-3:** Get Item Use Case (comment tree; implemented and validated; integrated with TA-1 and TC-1)
 - [ ] **TA-4:** Poll Updates Use Case
 - [ ] **TA-5:** Integration Smoke Tests
 - [ ] **TA-6:** Audit Traceability Matrix
