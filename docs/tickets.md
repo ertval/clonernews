@@ -14,7 +14,7 @@ This file strictly tracks the execution of the implementation plan and handles t
 
 ## Track A — Core, Use Cases, All Tests & Delivery
 *Owner: Dev 1*
-- [-] **TA-1:** HN API Adapter (validated; cache adapter remains Track C scope)
+- [x] **TA-1:** HN API Adapter (validated and integrated with `src/infra/cache-adapter.js`)
 - [x] **TA-2:** List Items Use Case
 - [ ] **TA-3:** Get Item Use Case (comment tree)
 - [ ] **TA-4:** Poll Updates Use Case
@@ -34,7 +34,7 @@ This file strictly tracks the execution of the implementation plan and handles t
 
 ## Track C — Infra Utilities & Feature Views
 *Owner: Dev 3*
-- [ ] **TC-1:** Cache Adapter
+- [x] **TC-1:** Cache Adapter
 - [ ] **TC-2:** Throttle Utility
 - [ ] **TC-3:** Post Detail View — Story & Job
 - [ ] **TC-4:** Comments Tree (Nested/Recursive)
@@ -47,4 +47,4 @@ This file strictly tracks the execution of the implementation plan and handles t
 - Before starting a ticket, change `[ ]` to `[-]` and optionally note the working branch next to the ticket name.
 - Upon merging to main, change `[-]` to `[x]`.
 - Phase 0 scaffold has been bootstrapped in the workspace, including the starter README and shared utility tests.
-- TA-1 is currently test-backed and formatting-clean, but it intentionally uses a placeholder cache adapter until TC-1 is implemented.
+- TA-1 now uses the concrete cache adapter from Track C, with cache-hit behavior covered in infra unit tests.
