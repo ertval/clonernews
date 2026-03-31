@@ -3,12 +3,15 @@
 ## Required checks
 
 - [ ] I read AGENTS.md and the agentic workflow guide.
+- [ ] I ran npm run ci:quality locally.
+- [ ] I ran npm run ci:policy against a PR body file in docs/pr-messages/.
 - [ ] I ran the applicable local checks for this change.
 - [ ] I listed the audit IDs affected by this change.
 - [ ] I checked security sinks and trust boundaries.
 - [ ] I checked architecture boundaries.
 - [ ] I checked dependency and lockfile impact.
 - [ ] I requested human review.
+- [ ] I stored this PR body under docs/pr-messages/.
 
 ## Layer boundary confirmation
 
