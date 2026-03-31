@@ -3,12 +3,15 @@
 ## Required checks
 
 - [x] I read AGENTS.md and the agentic workflow guide.
+- [x] I ran npm run ci:quality locally.
+- [x] I ran npm run ci:policy against a PR body file in docs/pr-messages/.
 - [x] I ran the applicable local checks for this change.
 - [x] I listed the audit IDs affected by this change.
 - [x] I checked security sinks and trust boundaries.
 - [x] I checked architecture boundaries.
 - [x] I checked dependency and lockfile impact.
 - [x] I requested human review.
+- [x] I stored this PR body under docs/pr-messages/.
 
 ## Layer boundary confirmation
 
@@ -32,10 +35,10 @@
 - Integration smoke checks reduce regression risk for ordering, cache discipline, and update-diff semantics.
 
 ## Tests
-- `npm run check` passed.
-- `npm test` passed.
-- `npm test -- tests/unit/core/integration-smoke.test.js` passed.
-- Test summary at commit time: 10 files, 67 tests passing in full suite.
+- `npm run ci:quality` passed.
+- `npm run ci:policy -- --file docs/pr-messages/TA-5.md` passed.
+- `npm run ci:all -- --file docs/pr-messages/TA-5.md` passed.
+- Unit test summary: 12 files, 79 tests passing in full suite.
 
 ## Audit questions affected
 - Direct evidence: `AUDIT-G-02` (posts displayed newest-to-oldest) through integration ordering assertions.
