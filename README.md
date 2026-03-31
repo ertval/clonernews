@@ -37,13 +37,13 @@ The visual direction is deliberate: a dark, editorial-style canvas, warm accents
 
 ## 🚧 Phase 0 status
 
-The shared kick-off and initial infra layer are in place:
+The shared kick-off, initial infra layer, and core styling foundation are in place:
 
 - Project config is in place.
 - Core contract files exist.
 - Shared utilities are implemented and tested.
-- HN API adapter and cache adapter are implemented and test-backed.
-- The starter UI and typography system are wired into the app shell.
+- HN API adapter, cache adapter, throttle utility, and core use-cases are implemented and test-backed.
+- The starter UI, typography system, and design tokens are wired into the bootstrap shell.
 
 ## 🔎 Notes
 
@@ -53,6 +53,6 @@ The shared kick-off and initial infra layer are in place:
 
 ## 📌 Next steps
 
-1. Implement core use-cases (`TA-2`, `TA-3`, `TA-4`) on top of the adapter layer.
-2. Build feed/detail/comments/poll feature views and throttle utility.
-3. Expand audit coverage and finalize deployment workflow.
+1. Build feed/detail/comments/poll feature views and the app shell wiring.
+2. Finish the integration smoke tests and audit traceability matrix.
+3. Expand audit coverage and finalize the deployment workflow.
