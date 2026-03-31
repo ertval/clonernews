@@ -3,12 +3,15 @@
 ## Required checks
 
 - [x] I read AGENTS.md and the agentic workflow guide.
+- [x] I ran npm run ci:quality locally.
+- [x] I ran npm run ci:policy against a PR body file in docs/pr-messages/.
 - [x] I ran the applicable local checks for this change.
 - [x] I listed the audit IDs affected by this change.
 - [x] I checked security sinks and trust boundaries.
 - [x] I checked architecture boundaries.
 - [x] I checked dependency and lockfile impact.
 - [x] I requested human review.
+- [x] I stored this PR body under docs/pr-messages/.
 
 ## Layer boundary confirmation
 
@@ -32,10 +35,14 @@
 - The depth guard limits traversal cost on very large comment threads and reduces UI jank risk.
 
 ## Tests
+- `npm run ci:quality` passed.
+- `npm run ci:policy -- --file docs/pr-messages/TA-3.md` passed.
 - `npm run check` passed.
 - `npm test` passed.
 - `npm test -- tests/unit/core/get-item.test.js` passed.
 - Test summary at commit time: 8 files, 30 tests passing in full suite.
+- Re-audit validation (2026-03-29): `npm test -- tests/unit/core/get-item.test.js tests/unit/core/list-items.test.js tests/unit/infra/hn-api-adapter.test.js` passed (3 files, 44 tests).
+- Re-audit validation (2026-03-29): `npm test` passed (8 files, 55 tests).
 
 ## Audit questions affected
 - `AUDIT-F-05`: directly supported by newest-to-oldest ordering at each comment-tree level.

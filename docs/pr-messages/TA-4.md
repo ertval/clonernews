@@ -3,12 +3,15 @@
 ## Required checks
 
 - [x] I read AGENTS.md and the agentic workflow guide.
+- [x] I ran npm run ci:quality locally.
+- [x] I ran npm run ci:policy against a PR body file in docs/pr-messages/.
 - [x] I ran the applicable local checks for this change.
 - [x] I listed the audit IDs affected by this change.
 - [x] I checked security sinks and trust boundaries.
 - [x] I checked architecture boundaries.
 - [x] I checked dependency and lockfile impact.
 - [x] I requested human review.
+- [x] I stored this PR body under docs/pr-messages/.
 
 ## Layer boundary confirmation
 
@@ -31,10 +34,11 @@
 - The use-case establishes deterministic update semantics that TC-5 can consume via reactive signals.
 
 ## Tests
-- `npm run check` passed.
-- `npm test` passed.
 - `npm test -- tests/unit/core/poll-updates.test.js` passed.
-- Test summary at commit time: 9 files, 35 tests passing in full suite.
+- `npm run ci:quality` passed.
+- `npm run ci:policy -- --file docs/pr-messages/TA-4.md` passed.
+- `npm run ci:all -- --file docs/pr-messages/TA-4.md` passed.
+- Test summary on this branch: 11 test files, 75 tests passing in full unit suite.
 
 ## Audit questions affected
 - Direct: `AUDIT-G-05` (Is the project using throttling to regulate the number of requests every 5 seconds?).
