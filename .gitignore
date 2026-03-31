@@ -10,3 +10,6 @@ test-results
 /temp
 /env
 *.env
+
+
+public/design-system-demo.html
