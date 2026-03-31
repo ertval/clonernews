@@ -1,5 +1,7 @@
+// Hash routing keeps the app compatible with static hosting and avoids server-side rewrite requirements.
 const ROUTE_EVENT = 'routechange';
 
+// Normalize loose hash inputs into a consistent path form for the rest of the router.
 const normalizeHash = (value) => {
   if (!value || value === '#') {
     return '/';
@@ -8,6 +10,7 @@ const normalizeHash = (value) => {
   return value.startsWith('#') ? value.slice(1) || '/' : value;
 };
 
+// Route parsing stays centralized so the app shell can mount views from a single route contract.
 const parseRoute = (hash) => {
   const path = normalizeHash(hash).replace(/^\/?/, '/');
 
@@ -38,9 +41,11 @@ const parseRoute = (hash) => {
   };
 };
 
+// The router exposes a tiny event-driven API so the shell can react without a framework.
 export const createHashRouter = ({ target = window } = {}) => {
   let lastEmittedHash = null;
 
+  // Emitting only on actual changes keeps view teardown/mount cycles predictable.
   const emitRoute = (hash = target.location.hash, force = false) => {
     const normalizedHash = normalizeHash(hash);
 
@@ -60,6 +65,7 @@ export const createHashRouter = ({ target = window } = {}) => {
     return route;
   };
 
+  // The native hashchange event is enough because the app only needs client-side fragment routing.
   const handleHashChange = () => {
     emitRoute(target.location.hash);
   };
