@@ -1,12 +1,32 @@
-node_modules
-dist
-coverage
-playwright-report
-test-results
-.vite
-.tmp
-.DS_Store
+# --- Dependencies ---
+node_modules/
+
+# --- Build Artifacts ---
+dist/
+.vite/
+
+# --- Testing and Coverage ---
+coverage/
+playwright-report/
+test-results/
+
+# --- Logs and Temporary Files ---
 *.log
-/temp
-/env
+.tmp/
+temp/
+.DS_Store
+Thumbs.db
+
+# --- IDE and Editors ---
+.idea/
+.vscode/
+
+# --- Environment and Secrets ---
+.env
 *.env
+env/
+
+# --- Project-specific ---
+docs/audits/
+docs/pr-messages/
+pr_messages/
