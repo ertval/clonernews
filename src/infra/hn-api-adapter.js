@@ -2,6 +2,7 @@
 // The public API is createHnApiAdapter, which hides fetch, cache, timeout, and payload validation details.
 // The module stays infra-only so core use cases never depend on transport concerns or DOM APIs.
 import { isHnItemType } from '../core/entities/item.js';
+import { createCacheAdapter } from './cache-adapter.js';
 
 /**
  * @template T
@@ -251,33 +252,6 @@ const validateUpdatesPayload = (value) => {
   return validateIdArray(value.items, 'Updates payload field "items"');
 };
 
-// The adapter still wants cache semantics for tests and wiring, so this in-memory store keeps the contract local.
-const createMemoryCache = () => {
-  const store = new Map();
-
-  return Object.freeze({
-    // Cache reads stay async so this stub matches the StorageInterface shape exactly.
-    get: async (key) => (store.has(key) ? ok(store.get(key)) : ok(undefined)),
-    // Writes must never throw into API reads, so the adapter can treat the cache as best-effort.
-    set: async (key, value) => {
-      store.set(key, value);
-      return ok(undefined);
-    },
-    // Presence checks let callers short-circuit unnecessary fetches without inspecting values.
-    has: async (key) => ok(store.has(key)),
-    // Invalidation is required so stale entries can be cleared when higher layers know better.
-    invalidate: async (key) => {
-      store.delete(key);
-      return ok(undefined);
-    },
-    // A global reset keeps test setups deterministic and mirrors the eventual real adapter contract.
-    clear: async () => {
-      store.clear();
-      return ok(undefined);
-    },
-  });
-};
-
 // Consolidate timeout, response, and JSON parsing rules so every endpoint behaves the same way.
 const readJsonResponse = async ({ fetchFn, url, endpointLabel, timeoutMs, allowNotFound }) => {
   const controller = new AbortController();
@@ -375,8 +349,8 @@ export const createHnApiAdapter = (options = {}) => {
     : DEFAULT_FETCH_TIMEOUT_MS;
   // Allow dependency injection in tests while still defaulting to the browser fetch implementation.
   const fetchFn = options.fetchFn ?? globalThis.fetch?.bind(globalThis);
-  // Use a built-in in-memory cache by default so repeated item fetches stay cheap in tests.
-  const cache = options.cache ?? createMemoryCache();
+  // Use the shared cache adapter by default so infra behavior matches production wiring.
+  const cache = options.cache ?? createCacheAdapter();
 
   if (!baseUrlResult.ok) {
     const invalidBaseUrl = async () => err(baseUrlResult.error);

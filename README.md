@@ -31,14 +31,18 @@ The visual direction is deliberate: a dark, editorial-style canvas, warm accents
 - `npm run preview` serves the production build locally.
 - `npm run check` runs Biome checks.
 - `npm test` runs the Vitest suite.
+- `npm run ci:quality` runs the full quality gate (`check`, AGENTS guards, unit tests, e2e, build).
+- `npm run ci:policy -- --file docs/pr-messages/<name>.md` validates PR checklist/template and architecture boundaries locally.
+- `npm run ci:all -- --file docs/pr-messages/<name>.md` runs both quality and policy gates.
 
 ## 🚧 Phase 0 status
 
-The shared kick-off is scaffolded:
+The shared kick-off and initial infra layer are in place:
 
 - Project config is in place.
 - Core contract files exist.
 - Shared utilities are implemented and tested.
+- HN API adapter and cache adapter are implemented and test-backed.
 - The starter UI and typography system are wired into the app shell.
 
 ## 🔎 Notes
@@ -49,6 +53,6 @@ The shared kick-off is scaffolded:
 
 ## 📌 Next steps
 
-1. Add the HN API adapter and cache layer.
-2. Build the feed, detail, comments, and poll views.
-3. Add the audit coverage and deployment workflow.
+1. Implement core use-cases (`TA-2`, `TA-3`, `TA-4`) on top of the adapter layer.
+2. Build feed/detail/comments/poll feature views and throttle utility.
+3. Expand audit coverage and finalize deployment workflow.
