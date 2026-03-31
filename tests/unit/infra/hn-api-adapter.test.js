@@ -144,6 +144,18 @@ describe('hn api adapter', () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  it('requests /updates.json and normalizes the items wrapper payload', async () => {
+    // The updates endpoint can return an object wrapper, so the adapter must normalize it to an id array.
+    const fetchFn = vi.fn(async () => createJsonResponse({ items: [301, 302, 303] }));
+    const adapter = createHnApiAdapter({ fetchFn });
+    const result = await adapter.getUpdates();
+
+    expectOkResult(result);
+    expect(result.data).toEqual([301, 302, 303]);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(String(fetchFn.mock.calls[0][0])).toMatch(/\/updates\.json$/);
+  });
+
   it('returns an error result when the request is explicitly aborted', async () => {
     // Abort errors should be normalized to the same safe Result flow as timeouts.
     const fetchFn = vi.fn(async () => {
