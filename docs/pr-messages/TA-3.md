@@ -3,12 +3,15 @@
 ## Required checks
 
 - [x] I read AGENTS.md and the agentic workflow guide.
+- [x] I ran npm run ci:quality locally.
+- [x] I ran npm run ci:policy against a PR body file in docs/pr-messages/.
 - [x] I ran the applicable local checks for this change.
 - [x] I listed the audit IDs affected by this change.
 - [x] I checked security sinks and trust boundaries.
 - [x] I checked architecture boundaries.
 - [x] I checked dependency and lockfile impact.
 - [x] I requested human review.
+- [x] I stored this PR body under docs/pr-messages/.
 
 ## Layer boundary confirmation
 
@@ -32,6 +35,8 @@
 - The depth guard limits traversal cost on very large comment threads and reduces UI jank risk.
 
 ## Tests
+- `npm run ci:quality` passed.
+- `npm run ci:policy -- --file docs/pr-messages/TA-3.md` passed.
 - `npm run check` passed.
 - `npm test` passed.
 - `npm test -- tests/unit/core/get-item.test.js` passed.
