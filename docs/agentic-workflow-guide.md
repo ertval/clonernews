@@ -103,9 +103,8 @@ A PR is not ready until the following are true.
 
 ### Required checks
 
-- Formatting and linting pass (`npm run check`).
-- Relevant unit tests pass (`npm test`).
-- Relevant e2e tests pass (Playwright).
+- Full quality gate passes locally (`npm run ci:quality`).
+- PR policy gate passes locally against the draft PR body (`npm run ci:policy -- --file docs/pr-messages/<name>.md`).
 - Audit-related e2e coverage exists for any affected audit question.
 - The diff does not introduce forbidden APIs or unsafe DOM patterns.
 - The change respects layer boundaries (`src/core/` has no DOM, `src/infra/` has no DOM).
@@ -275,10 +274,23 @@ Use repository automation to block unsafe or incomplete PRs before merge.
 ### How to use it
 
 - Keep the PR template filled out.
+- Store each PR body under `docs/pr-messages/` and validate it locally with `npm run ci:policy -- --file ...` before opening the PR.
 - Treat a green gate as the minimum for review readiness, not the finish line.
 - If the gate fails, fix the root cause in the same branch before asking for another review.
 
-## 15. Layer Boundary Quick Reference
+## 15. Commit and PR Submission Process
+
+Use this sequence for every branch before requesting review:
+
+1. Commit your code changes.
+2. Draft or update the PR message in `docs/pr-messages/<name>.md` using the repository PR template sections.
+3. Run `npm run ci:quality` and wait for all checks to pass.
+4. Run `npm run ci:policy -- --file docs/pr-messages/<name>.md` and ensure it passes.
+5. Copy the validated PR message into the PR description and request human review.
+
+If any step fails, fix the issue in the same branch and rerun both commands before opening or updating the PR.
+
+## 16. Layer Boundary Quick Reference
 
 | Layer | Directory | Allowed | Forbidden |
 |---|---|---|---|

@@ -4,30 +4,30 @@
  */
 
 export const throttle = (fn, ms) => {
-    let isThrottled = false;
+  let isThrottled = false;
 
-    return (...args) => {
-        if (isThrottled) {
-            return;
-        }
+  return (...args) => {
+    if (isThrottled) {
+      return;
+    }
 
-        fn(...args);
-        isThrottled = true;
+    fn(...args);
+    isThrottled = true;
 
-        setTimeout(() => {
-          isThrottled = false;
-        }, ms);
-    };
+    setTimeout(() => {
+      isThrottled = false;
+    }, ms);
+  };
 };
 
 export const debounce = (fn, ms) => {
-    let timeoutId;
+  let timeoutId;
 
-    return (...args) => {
-        clearTimeout(timeoutId);
+  return (...args) => {
+    clearTimeout(timeoutId);
 
-        timeoutId = setTimeout(() => {
-            fn(...args);
-        }, ms);
-    };
+    timeoutId = setTimeout(() => {
+      fn(...args);
+    }, ms);
+  };
 };
