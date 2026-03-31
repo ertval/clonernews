@@ -33,12 +33,12 @@ export const createCacheAdapter = ({ ttlMs = DEFAULT_TTL_MS } = {}) => {
   const invalidate = async (key) => {
     store.delete(key);
     return ok(undefined);
-  }
+  };
   //Clears Store
   const clear = async () => {
     store.clear();
     return ok(undefined);
-  }
+  };
 
   //Helper that allows for only fresh entries to be returned
   const getFreshEntry = (key) => {
