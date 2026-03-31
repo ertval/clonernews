@@ -7,3 +7,6 @@ test-results
 .tmp
 .DS_Store
 *.log
+/temp
+/env
+*.env

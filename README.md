@@ -31,6 +31,9 @@ The visual direction is deliberate: a dark, editorial-style canvas, warm accents
 - `npm run preview` serves the production build locally.
 - `npm run check` runs Biome checks.
 - `npm test` runs the Vitest suite.
+- `npm run ci:quality` runs the full quality gate (`check`, AGENTS guards, unit tests, e2e, build).
+- `npm run ci:policy -- --file docs/pr-messages/<name>.md` validates PR checklist/template and architecture boundaries locally.
+- `npm run ci:all -- --file docs/pr-messages/<name>.md` runs both quality and policy gates.
 
 ## 🚧 Phase 0 status
 
