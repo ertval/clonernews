@@ -314,7 +314,7 @@ describe('list-items use case', () => {
     expect(api.getItem).toHaveBeenCalledTimes(6);
     expect(maxInFlight).toBeLessThanOrEqual(6);
 
-    for (const release of pendingResolves.splice(0, 6)) {
+    for (const release of pendingResolves.slice(0, 6)) {
       release();
     }
 
@@ -322,7 +322,7 @@ describe('list-items use case', () => {
     expect(api.getItem).toHaveBeenCalledTimes(12);
     expect(maxInFlight).toBeLessThanOrEqual(6);
 
-    for (const release of pendingResolves.splice(0, pendingResolves.length)) {
+    for (const release of pendingResolves.slice(6)) {
       release();
     }
 
