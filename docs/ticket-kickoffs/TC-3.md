@@ -159,3 +159,17 @@
   - returning to `#/` still guarantees a stable path back to the feed surface without depending on unfinished shell state
 - Future dependency:
   - restoring the exact previously active feed view depends on Track B app-shell/feed state wiring
+
+## Step 11 — Detail Page Styling
+- File: `src/features/post-detail/post-detail.css`
+- Scope:
+  - styling stays local to the post-detail feature and is imported from `post-detail.view.js`
+  - layout is optimized for long-form reading rather than feed-card density
+- Covered styling concerns:
+  - readable page width and vertical rhythm
+  - editorial title and byline presentation
+  - safe, clearly interactive external link styling
+  - padded rich-text body container for story/job text
+  - responsive spacing and typography for tablet and mobile widths
+- Visual direction:
+  - follows the existing warm-accent, editorial shell instead of introducing a conflicting feature theme

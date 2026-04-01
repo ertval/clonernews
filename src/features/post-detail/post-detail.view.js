@@ -6,6 +6,7 @@
 
 import DOMPurify from 'dompurify';
 
+import './post-detail.css';
 import { clearElement, createElement, setText } from '../../shared/dom-helpers.js';
 import { formatRelativeTime } from '../../shared/time-format.js';
 import { POST_DETAIL_RENDER_STATES } from './post-detail.render-state.js';
