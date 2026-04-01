@@ -19,7 +19,7 @@ If this guide conflicts with [AGENTS.md](../AGENTS.md), [docs/requirements.md](r
 
 This guide describes the *process layer* on top of those tracks:
 
-- **Track A owner** (Dev 1): `src/core/`, `src/infra/hn-api-adapter.js`, `tests/` (all unit, integration, e2e), `.github/workflows/`, project scaffold, CI, GitHub Pages deployment. **Zero UI work.**
+- **Track A owner** (Dev 1): `src/core/`, `src/infra/hn-api-adapter.js`, `tests/` (all unit, integration, e2e), `.gitea/workflows/` (canonical CI) and `.github/workflows/` (parity/policy), project scaffold, CI, and static deployment workflow ownership. **Zero UI work.**
 - **Track B owner** (Dev 2): `src/shared/`, `src/features/feed/`, `src/styles/`, `index.html`, `public/`, `src/app.css`, `src/main.js`. Design system, feed list, infinite scroll, app shell wiring and responsive layout.
 - **Track C owner** (Dev 3): `src/infra/cache-adapter.js`, `src/infra/throttle.js`, `src/features/post-detail/`, `src/features/comments/`, `src/features/live-banner/`, `src/features/polls/`. All four feature views plus infra utilities — self-contained, colocated, no interdependency between them.
 

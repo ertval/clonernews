@@ -8,14 +8,18 @@ import {
 } from './features/post-detail/post-detail.render-state.js';
 import { createPostDetailView } from './features/post-detail/post-detail.view.js';
 import { createHnApiAdapter } from './infra/hn-api-adapter.js';
-import { getElementById, replaceElementChildren, setDocumentTitle } from './shared/dom-helpers.js';
+import {
+  cloneDomNode,
+  getElementById,
+  getFirstElementChild,
+  isHtmlElement,
+  replaceElementChildren,
+  setDocumentTitle,
+} from './shared/dom-helpers.js';
 import { createHashRouter } from './shared/router.js';
 
 // The app title resets on feed transitions so placeholder and detail routes share one stable baseline.
 const APP_TITLE = 'clonernews';
-
-// Shared boot content becomes the temporary feed surface until Track B lands the real feed implementation.
-const cloneNode = (node) => (node instanceof Node ? node.cloneNode(true) : null);
 
 // The production controller wires Track A's use-case and infra adapter into the Track C detail feature.
 const createDefaultPostDetailController = () =>
@@ -41,7 +45,7 @@ export const createApp = ({
   createPostDetailViewImpl = createPostDetailView,
 } = {}) => {
   // Missing roots are tolerated so tests and partial shells can import the module without crashing.
-  if (!(root instanceof HTMLElement)) {
+  if (!isHtmlElement(root)) {
     return {
       start() {},
       stop() {},
@@ -49,7 +53,7 @@ export const createApp = ({
   }
 
   // The initial shell doubles as the temporary feed route until Track B replaces it with the real feed UI.
-  const feedPlaceholderTemplate = cloneNode(root.firstElementChild);
+  const feedPlaceholderTemplate = cloneDomNode(getFirstElementChild(root));
   let currentView = null;
   let unsubscribeRoute = null;
   let activeRouteToken = 0;
@@ -67,7 +71,7 @@ export const createApp = ({
     setDocumentTitle(APP_TITLE);
 
     if (feedPlaceholderTemplate !== null) {
-      replaceElementChildren(root, cloneNode(feedPlaceholderTemplate));
+      replaceElementChildren(root, cloneDomNode(feedPlaceholderTemplate));
       return;
     }
 

@@ -555,6 +555,7 @@ describe('get-item use case', () => {
 
     // Releasing pending requests in waves simulates deep-tree expansion under load.
     let releasedCount = 0;
+    let releasedCursor = 0;
     const expectedResolvedRequests = 42;
 
     for (
@@ -563,10 +564,11 @@ describe('get-item use case', () => {
       iteration += 1
     ) {
       await flushMicrotasks();
-      for (const release of pendingResolves.splice(0, pendingResolves.length)) {
+      for (const release of pendingResolves.slice(releasedCursor)) {
         release();
         releasedCount += 1;
       }
+      releasedCursor = pendingResolves.length;
     }
 
     const result = await resultPromise;

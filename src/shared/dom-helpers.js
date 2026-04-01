@@ -69,6 +69,15 @@ export const clearElement = (element) => {
 // Lookup stays in one helper so shell modules avoid direct document access.
 export const getElementById = (id, target = document) => target.getElementById(id);
 
+// First-child lookup is wrapped so shell modules can avoid reading DOM properties directly.
+export const getFirstElementChild = (element) => element?.firstElementChild ?? null;
+
+// Clone behavior is centralized so callers avoid direct Node-type checks.
+export const cloneDomNode = (node) => (node instanceof Node ? node.cloneNode(true) : null);
+
+// Element guards are wrapped so non-view modules avoid direct HTMLElement references.
+export const isHtmlElement = (value) => value instanceof HTMLElement;
+
 // Child replacement is centralized so shell code can swap views without direct DOM mutation calls.
 export const replaceElementChildren = (element, ...children) => {
   const renderableChildren = children.filter(
