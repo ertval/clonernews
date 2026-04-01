@@ -1,0 +1,71 @@
+# Ticket Kickoff
+- Ticket ID: `TC-3`
+- Title: `Post Detail View — Story & Job`
+- Owner: `Dev 3 / Track C`
+- Branch: `TBD`
+- Scope:
+  - Build the base post-detail feature in `src/features/post-detail/`.
+  - Support `story` and `job` items only.
+  - Render title, URL, author, time, score, and sanitized `text` when present.
+  - Add stable back navigation and descriptive `data-testid` attributes.
+- Out of scope:
+  - `TC-4` comments tree rendering.
+  - `TC-5` live-data banner behavior.
+  - `TC-6` poll-specific rendering.
+  - Changes to Track A use-case behavior beyond consuming the existing `getItem(id)` contract.
+- Dependencies:
+  - `T0-3` shared utilities: complete.
+  - `TB-1` design system: complete.
+- Audit IDs:
+  - `AUDIT-F-01`
+  - `AUDIT-F-02`
+
+## Integration Boundary
+- The route contract for `#/item/:id` already exists in `src/shared/router.js`, so `TC-3` should consume that contract rather than redefine routing.
+- The current app shell in `src/main.js` is still scaffold-only, so detail-page mounting will require a small integration change there unless Track B lands broader shell wiring first.
+- Any cross-track edits should stay minimal and explicit:
+  - Prefer leaving `src/shared/router.js` unchanged.
+  - Limit Track B-owned touch points to composition wiring in `src/main.js` only if necessary.
+  - Keep feature behavior, DOM rendering, and styling inside `src/features/post-detail/`.
+- The feature should consume the existing Track A `getItem(id)` use-case result and must not move fetching logic into the view layer.
+
+## Step 4 — `getItem(id)` Contract for TC-3
+- Source:
+  - `src/core/use-cases/get-item.js`
+  - `tests/unit/core/get-item.test.js`
+- Public contract:
+  - Input: positive integer item ID.
+  - Output: `Promise<{ ok: true, data: { item, comments } } | { ok: false, error: string }>`
+- Verified behavior relevant to `TC-3`:
+  - Success returns `data.item` as the root HN item and `data.comments` as an array.
+  - Story items return `type: 'story'` and may include a sorted nested comments tree.
+  - Job items return `type: 'job'` and an empty `comments` array when no discussion exists.
+  - Invalid IDs and missing items return failed `Result` objects instead of throwing.
+  - Comment nodes are already sorted newest-to-oldest per depth and carry `parent` references, but `TC-3` should not render them yet.
+  - Poll `parts` are resolved for poll items, but that is future `TC-6` work and out of scope for the base detail page.
+- Root item fields are optional except for `id` and `type`, so `TC-3` must tolerate missing `by`, `time`, `text`, `url`, `score`, and `title`.
+
+## Step 5 — Proposed Controller API
+- File: `src/features/post-detail/post-detail.controller.js`
+- Public API:
+  - `createPostDetailController({ getItem })`
+  - Returns: `{ load(id) }`
+- `load(id)` responsibilities:
+  - Call Track A's `getItem(id)` use-case.
+  - Reject unsupported item types for this ticket (`poll`, `pollopt`, `comment`).
+  - Normalize the result into a small view model for the renderer.
+  - Keep raw `text` unchanged so sanitization still happens in the view layer with DOMPurify.
+- `load(id)` return shape:
+  - Success: `{ ok: true, data: { item, comments, viewModel } }`
+  - Failure: `{ ok: false, error }`
+- `viewModel` fields:
+  - `id`
+  - `type`
+  - `title`
+  - `author`
+  - `time`
+  - `score`
+  - `url`
+  - `hasUrl`
+  - `text`
+  - `hasText`
