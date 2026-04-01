@@ -4,6 +4,8 @@
  * Constraints: This file owns DOM creation for the feature, exposes stable data-testid hooks, and keeps rendering simple until richer styling and sanitization land.
  */
 
+import DOMPurify from 'dompurify';
+
 import { clearElement, createElement, setText } from '../../shared/dom-helpers.js';
 import { formatRelativeTime } from '../../shared/time-format.js';
 import { POST_DETAIL_RENDER_STATES } from './post-detail.render-state.js';
@@ -46,6 +48,35 @@ const formatMetadata = (viewModel) =>
   compactValues([viewModel.author, formatTime(viewModel.time), formatScore(viewModel.score)]).join(
     ' • ',
   );
+
+// Title entities are decoded off-DOM so user-facing text reads naturally without using innerHTML.
+const decodeHtmlEntities = (value) => {
+  const parser = new DOMParser();
+  const parsedDocument = parser.parseFromString(value, 'text/html');
+  return parsedDocument.body.textContent ?? '';
+};
+
+// Untrusted link targets are restricted to http/https so the view never writes javascript: URLs into href.
+const toSafeHref = (value) => {
+  try {
+    const parsedUrl = new URL(value);
+
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      return null;
+    }
+
+    return parsedUrl.toString();
+  } catch {
+    return null;
+  }
+};
+
+// Only the API text field is inserted as sanitized HTML, and the sanitized fragment is appended directly.
+const renderSanitizedText = (element, value) => {
+  clearElement(element);
+  element.append(DOMPurify.sanitize(value, { RETURN_DOM_FRAGMENT: true }));
+  return element;
+};
 
 /**
  * @param {PostDetailViewDependencies=} dependencies
@@ -146,7 +177,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
     },
   });
 
-  // The body container is intentionally plain for now because DOMPurify-backed HTML rendering is the next step.
+  // The body container receives sanitized HTML because Hacker News sends markup in the text field.
   const textBody = createElement('div', {
     className: 'post-detail__text-body',
     text: '',
@@ -210,20 +241,22 @@ export const createPostDetailView = ({ onBack } = {}) => {
     }
 
     resetContent();
-    setText(title, viewModel.title);
+    setText(title, decodeHtmlEntities(viewModel.title));
     setText(status, '');
     setVisibility(status, false);
     setText(metadata, formatMetadata(viewModel));
 
-    if (viewModel.hasUrl && viewModel.url !== null) {
+    const safeHref = viewModel.hasUrl && viewModel.url !== null ? toSafeHref(viewModel.url) : null;
+
+    if (safeHref !== null) {
       setText(urlLink, viewModel.url);
-      urlLink.setAttribute('href', viewModel.url);
+      urlLink.setAttribute('href', safeHref);
       setVisibility(urlSection, true);
     }
 
     if (viewModel.hasText) {
-      setText(textBody, viewModel.text);
-      setVisibility(textSection, true);
+      renderSanitizedText(textBody, viewModel.text);
+      setVisibility(textSection, textBody.childNodes.length > 0);
     }
   };
 

@@ -122,6 +122,16 @@
   - `success` fills title, metadata, optional URL, and optional text in the existing skeleton.
   - `not-found` reuses the skeleton with an empty-state message.
   - `error` reuses the skeleton with a generic failure message.
-- Note:
-  - Text currently renders with `textContent` only as a safe placeholder.
-  - DOMPurify-backed HTML rendering is still the next step.
+
+## Step 8 — Safe Text Rendering Rules
+- Plain fields stay on safe text sinks:
+  - title uses entity decoding plus `textContent`
+  - metadata uses text-only formatting
+  - URL label uses `textContent`
+- API HTML handling:
+  - only `viewModel.text` is sanitized with `DOMPurify`
+  - sanitized output is appended directly as a `DocumentFragment`
+  - the view does not mutate sanitized nodes after insertion
+- URL safety:
+  - outbound `href` values are restricted to `http` and `https`
+  - invalid or unsafe URLs keep the URL section hidden
