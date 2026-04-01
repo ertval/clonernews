@@ -94,3 +94,34 @@
   - `createErrorPostDetailState(message)`
   - `createNotFoundPostDetailState(message)`
   - `toPostDetailRenderState(loadResult)`
+
+## Step 7 — Static View Skeleton
+- File: `src/features/post-detail/post-detail.view.js`
+- Public API:
+  - `createPostDetailView({ onBack })`
+  - Returns: `{ element, render(state), destroy() }`
+- Always-present skeleton nodes:
+  - back button
+  - title
+  - status message
+  - metadata line
+  - URL section wrapper
+  - text section wrapper
+- Stable `data-testid` hooks:
+  - `post-detail-view`
+  - `post-detail-back`
+  - `post-detail-title`
+  - `post-detail-status`
+  - `post-detail-metadata`
+  - `post-detail-url-section`
+  - `post-detail-url-link`
+  - `post-detail-text-section`
+  - `post-detail-text-body`
+- Render behavior:
+  - `loading` fills the title and status placeholders and hides optional URL/text sections.
+  - `success` fills title, metadata, optional URL, and optional text in the existing skeleton.
+  - `not-found` reuses the skeleton with an empty-state message.
+  - `error` reuses the skeleton with a generic failure message.
+- Note:
+  - Text currently renders with `textContent` only as a safe placeholder.
+  - DOMPurify-backed HTML rendering is still the next step.

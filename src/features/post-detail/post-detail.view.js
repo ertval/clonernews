@@ -1,0 +1,253 @@
+/*
+ * Purpose: Build the post-detail DOM skeleton and render explicit detail-page states without owning data fetching.
+ * Public API: createPostDetailView({ onBack }) -> { element, render(state), destroy() }.
+ * Constraints: This file owns DOM creation for the feature, exposes stable data-testid hooks, and keeps rendering simple until richer styling and sanitization land.
+ */
+
+import { clearElement, createElement, setText } from '../../shared/dom-helpers.js';
+import { formatRelativeTime } from '../../shared/time-format.js';
+import { POST_DETAIL_RENDER_STATES } from './post-detail.render-state.js';
+
+/**
+ * @typedef {Object} PostDetailViewDependencies
+ * @property {(() => void)=} onBack
+ */
+
+// Stable test IDs give future e2e coverage one authoritative place to target this feature.
+export const POST_DETAIL_TEST_IDS = Object.freeze({
+  root: 'post-detail-view',
+  backButton: 'post-detail-back',
+  title: 'post-detail-title',
+  status: 'post-detail-status',
+  metadata: 'post-detail-metadata',
+  urlSection: 'post-detail-url-section',
+  urlLink: 'post-detail-url-link',
+  textSection: 'post-detail-text-section',
+  textBody: 'post-detail-text-body',
+});
+
+// Visibility is centralized so the render paths stay declarative and avoid repeated hidden toggles.
+const setVisibility = (element, isVisible) => {
+  element.hidden = !isVisible;
+  return element;
+};
+
+// Metadata pieces are filtered compactly so missing optional fields do not leave awkward separators.
+const compactValues = (values) => values.filter((value) => value !== null);
+
+// Null-safe score formatting keeps the metadata string readable when some API fields are missing.
+const formatScore = (score) => (Number.isInteger(score) ? `${score} points` : null);
+
+// Null-safe relative-time formatting keeps this helper pure from view branching details.
+const formatTime = (time) => (Number.isInteger(time) ? formatRelativeTime(time) : null);
+
+// Metadata stays as one line for the skeleton so the upcoming CSS step can style it predictably.
+const formatMetadata = (viewModel) =>
+  compactValues([viewModel.author, formatTime(viewModel.time), formatScore(viewModel.score)]).join(
+    ' • ',
+  );
+
+/**
+ * @param {PostDetailViewDependencies=} dependencies
+ * @returns {{ element: HTMLElement, render(state: { status: string, data?: object, message?: string }): void, destroy(): void }}
+ */
+export const createPostDetailView = ({ onBack } = {}) => {
+  // The root section defines the feature boundary and gives tests one stable mount target.
+  const element = createElement('section', {
+    className: 'post-detail',
+    attributes: {
+      'data-testid': POST_DETAIL_TEST_IDS.root,
+      'aria-labelledby': POST_DETAIL_TEST_IDS.title,
+    },
+  });
+
+  // A single delegated click handler keeps interaction cleanup simple and aligns with the repo's DOM rules.
+  const handleRootClick = (event) => {
+    const clickTarget = event.target;
+
+    if (!(clickTarget instanceof Element)) {
+      return;
+    }
+
+    // The back action is exposed by dependency injection so routing stays outside the view.
+    if (clickTarget.closest(`[data-testid="${POST_DETAIL_TEST_IDS.backButton}"]`)) {
+      onBack?.();
+    }
+  };
+
+  // The view header groups navigation and primary identity content into one predictable block.
+  const header = createElement('header', {
+    className: 'post-detail__header',
+  });
+
+  // The back button exists in every state so users always have a consistent escape button.
+  const backButton = createElement('button', {
+    className: 'post-detail__back-button',
+    text: 'Back',
+    attributes: {
+      type: 'button',
+      'data-testid': POST_DETAIL_TEST_IDS.backButton,
+    },
+  });
+
+  // The title node is stable across states so loading, errors, and success all write into one place.
+  const title = createElement('h1', {
+    className: 'post-detail__title',
+    text: 'Loading post…',
+    attributes: {
+      id: POST_DETAIL_TEST_IDS.title,
+      'data-testid': POST_DETAIL_TEST_IDS.title,
+    },
+  });
+
+  // Status text handles loading, not-found, and generic error messages without replacing the overall skeleton.
+  const status = createElement('p', {
+    className: 'post-detail__status',
+    text: 'Fetching post details…',
+    attributes: {
+      'data-testid': POST_DETAIL_TEST_IDS.status,
+    },
+  });
+
+  // Metadata stays mounted in all states so the final CSS can reserve one consistent layout slot.
+  const metadata = createElement('p', {
+    className: 'post-detail__metadata',
+    text: '',
+    attributes: {
+      'data-testid': POST_DETAIL_TEST_IDS.metadata,
+    },
+  });
+
+  // The URL wrapper is optional because many job posts have no outbound link.
+  const urlSection = createElement('section', {
+    className: 'post-detail__url',
+    attributes: {
+      'data-testid': POST_DETAIL_TEST_IDS.urlSection,
+    },
+  });
+
+  // The outbound link uses explicit safe attributes because the target URL comes from API data.
+  const urlLink = createElement('a', {
+    className: 'post-detail__url-link',
+    text: '',
+    attributes: {
+      href: '#',
+      rel: 'noreferrer noopener',
+      target: '_blank',
+      'data-testid': POST_DETAIL_TEST_IDS.urlLink,
+    },
+  });
+
+  // The text wrapper is always part of the DOM tree even when hidden so tests can target it stably.
+  const textSection = createElement('section', {
+    className: 'post-detail__text',
+    attributes: {
+      'data-testid': POST_DETAIL_TEST_IDS.textSection,
+    },
+  });
+
+  // The body container is intentionally plain for now because DOMPurify-backed HTML rendering is the next step.
+  const textBody = createElement('div', {
+    className: 'post-detail__text-body',
+    text: '',
+    attributes: {
+      'data-testid': POST_DETAIL_TEST_IDS.textBody,
+    },
+  });
+
+  // Static assembly happens once so later renders only update text and visibility instead of rebuilding nodes.
+  urlSection.append(urlLink);
+  textSection.append(textBody);
+  header.append(backButton, title, status, metadata);
+  element.append(header, urlSection, textSection);
+  element.addEventListener('click', handleRootClick);
+
+  // The initial skeleton hides optional content until a success state provides real values.
+  setVisibility(urlSection, false);
+  setVisibility(textSection, false);
+
+  // Small reset logic keeps each render branch focused on the fields that actually differ.
+  const resetContent = () => {
+    setText(metadata, '');
+    setText(urlLink, '');
+    urlLink.setAttribute('href', '#');
+    clearElement(textBody);
+    setVisibility(urlSection, false);
+    setVisibility(textSection, false);
+  };
+
+  // Loading keeps the skeleton mounted while making the in-flight state obvious to users and tests.
+  const renderLoading = () => {
+    resetContent();
+    setText(title, 'Loading post…');
+    setText(status, 'Fetching post details…');
+    setVisibility(status, true);
+  };
+
+  // Not-found shares the skeleton but uses empty-state language instead of implying a network failure.
+  const renderNotFound = (message) => {
+    resetContent();
+    setText(title, 'Post unavailable');
+    setText(status, message ?? 'Post not found.');
+    setVisibility(status, true);
+  };
+
+  // Generic errors remain distinct from not-found so future retries can be presented clearly.
+  const renderError = (message) => {
+    resetContent();
+    setText(title, 'Unable to load post');
+    setText(status, message ?? 'Failed to load post.');
+    setVisibility(status, true);
+  };
+
+  // Success fills the existing skeleton in place so the final UI can stay predictable for tests and CSS.
+  const renderSuccess = (data) => {
+    const viewModel = data?.viewModel;
+
+    if (!viewModel) {
+      renderError('Post details were incomplete.');
+      return;
+    }
+
+    resetContent();
+    setText(title, viewModel.title);
+    setText(status, '');
+    setVisibility(status, false);
+    setText(metadata, formatMetadata(viewModel));
+
+    if (viewModel.hasUrl && viewModel.url !== null) {
+      setText(urlLink, viewModel.url);
+      urlLink.setAttribute('href', viewModel.url);
+      setVisibility(urlSection, true);
+    }
+
+    if (viewModel.hasText) {
+      setText(textBody, viewModel.text);
+      setVisibility(textSection, true);
+    }
+  };
+
+  return {
+    element,
+    // The public render API accepts the explicit render-state contract defined in the previous step.
+    render(state) {
+      switch (state?.status) {
+        case POST_DETAIL_RENDER_STATES.loading:
+          renderLoading();
+          return;
+        case POST_DETAIL_RENDER_STATES.success:
+          renderSuccess(state.data);
+          return;
+        case POST_DETAIL_RENDER_STATES.notFound:
+          renderNotFound(state.message);
+          return;
+        default:
+          renderError(state?.message);
+      }
+    },
+    // Cleanup removes the delegated listener so future unmounting does not leak handlers.
+    destroy() {
+      element.removeEventListener('click', handleRootClick);
+    },
+  };
+};
