@@ -1,5 +1,5 @@
 /*
- * Purpose: Run policy checks that validate PR metadata (or branch ticket metadata) and architecture boundaries.
+ * Purpose: Run policy checks that validate PR metadata, ticket-track ownership scope, and architecture boundaries.
  * Public API: Command-line script used by `npm run ci:policy`.
  * Notes: CLI args are forwarded to validate-pr-template.mjs (`--file` and `--base` are supported).
  */

@@ -24,6 +24,7 @@ const REQUIRED_CHECKBOXES = Object.freeze([
   'I ran npm run ci:quality locally.',
   'I ran npm run ci:policy locally.',
   'I verified my branch commits reference at least one ticket ID from docs/tickets.md.',
+  'I confirmed changed files stay within the declared ticket track ownership scope.',
   'I ran the applicable local checks for this change.',
   'I listed the audit IDs affected by this change.',
   'I checked security sinks and trust boundaries.',
@@ -59,40 +60,52 @@ const GENERIC_ALLOWED_PATHS = Object.freeze([
   'vite.config.js',
 ]);
 
-const TICKET_SCOPE_BY_TRACK = Object.freeze({
-  T0: Object.freeze([
-    '.gitea/workflows/',
-    '.github/workflows/',
-    'index.html',
-    'public/',
-    'src/',
-    'tests/',
-  ]),
-  TA: Object.freeze([
-    '.gitea/workflows/',
-    '.github/workflows/',
-    'src/core/',
-    'src/infra/hn-api-adapter.js',
-    'tests/',
-    'vite.config.js',
-  ]),
-  TB: Object.freeze([
-    'index.html',
-    'public/',
-    'src/app.css',
-    'src/features/feed/',
-    'src/main.js',
-    'src/shared/',
-    'src/styles/',
-  ]),
-  TC: Object.freeze([
-    'src/features/comments/',
-    'src/features/live-banner/',
-    'src/features/polls/',
-    'src/features/post-detail/',
-    'src/infra/cache-adapter.js',
-    'src/infra/throttle.js',
-  ]),
+const TRACK_OWNERSHIP_BY_TRACK = Object.freeze({
+  T0: Object.freeze({
+    owner: 'Shared',
+    allowedPaths: Object.freeze([
+      '.gitea/workflows/',
+      '.github/workflows/',
+      'index.html',
+      'public/',
+      'src/',
+      'tests/',
+    ]),
+  }),
+  TA: Object.freeze({
+    owner: 'Dev 1',
+    allowedPaths: Object.freeze([
+      '.gitea/workflows/',
+      '.github/workflows/',
+      'src/core/',
+      'src/infra/hn-api-adapter.js',
+      'tests/',
+      'vite.config.js',
+    ]),
+  }),
+  TB: Object.freeze({
+    owner: 'Dev 2',
+    allowedPaths: Object.freeze([
+      'index.html',
+      'public/',
+      'src/app.css',
+      'src/features/feed/',
+      'src/main.js',
+      'src/shared/',
+      'src/styles/',
+    ]),
+  }),
+  TC: Object.freeze({
+    owner: 'Dev 3',
+    allowedPaths: Object.freeze([
+      'src/features/comments/',
+      'src/features/live-banner/',
+      'src/features/polls/',
+      'src/features/post-detail/',
+      'src/infra/cache-adapter.js',
+      'src/infra/throttle.js',
+    ]),
+  }),
 });
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -211,6 +224,8 @@ const extractTicketIds = (text) => {
   return [...new Set(ids.map((id) => id.toUpperCase()))].toSorted();
 };
 
+const extractTrackKey = (ticketId) => ticketId.split('-')[0];
+
 const loadKnownTicketIds = () => {
   const ticketFilePath = 'docs/tickets.md';
 
@@ -245,6 +260,34 @@ const loadChangedFiles = (range) => {
   return [...new Set(rawPaths.map(normalizePath).filter(Boolean))];
 };
 
+const resolveTrackOwnership = (ticketIds) => {
+  const trackKeys = [...new Set(ticketIds.map(extractTrackKey))].toSorted();
+  const unknownTracks = trackKeys.filter((trackKey) => !TRACK_OWNERSHIP_BY_TRACK[trackKey]);
+
+  if (unknownTracks.length > 0) {
+    throw new Error(
+      `Unsupported ticket track(s) found: ${unknownTracks.join(', ')}. Update TRACK_OWNERSHIP_BY_TRACK in scripts/validate-pr-template.mjs.`,
+    );
+  }
+
+  const featureTracks = trackKeys.filter((trackKey) => trackKey !== 'T0');
+
+  if (featureTracks.length > 1) {
+    throw new Error(
+      [
+        `Mixed feature tracks detected in branch context: ${featureTracks.join(', ')}.`,
+        'A PR must stay focused on one feature track owner scope at a time (T0 may be combined as shared scope).',
+      ].join('\n'),
+    );
+  }
+
+  return trackKeys.map((trackKey) => ({
+    track: trackKey,
+    owner: TRACK_OWNERSHIP_BY_TRACK[trackKey].owner,
+    allowedPaths: TRACK_OWNERSHIP_BY_TRACK[trackKey].allowedPaths,
+  }));
+};
+
 const validateTicketAssociationAndScope = (argv) => {
   const { baseReference, range } = resolveCommitRange(argv);
   const branchName = runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { allowFailure: true }) ?? '';
@@ -270,12 +313,17 @@ const validateTicketAssociationAndScope = (argv) => {
     );
   }
 
-  const trackScopes = ticketIds.flatMap((ticketId) => {
-    const trackKey = ticketId.split('-')[0];
-    return TICKET_SCOPE_BY_TRACK[trackKey] ?? [];
-  });
+  const ownershipScopes = resolveTrackOwnership(ticketIds);
+  const ownershipLabels = ownershipScopes.map(
+    ({ track, owner }) => `${track} (${owner})`,
+  );
 
-  const allowedPaths = [...new Set([...GENERIC_ALLOWED_PATHS, ...trackScopes])];
+  const allowedPaths = [
+    ...new Set([
+      ...GENERIC_ALLOWED_PATHS,
+      ...ownershipScopes.flatMap(({ allowedPaths: trackAllowedPaths }) => trackAllowedPaths),
+    ]),
+  ];
   const changedFiles = loadChangedFiles(range);
 
   const outOfScopeFiles = changedFiles.filter(
@@ -287,6 +335,7 @@ const validateTicketAssociationAndScope = (argv) => {
     throw new Error(
       [
         `Changed files do not match the declared ticket scope for ${ticketIds.join(', ')}.`,
+        `Track ownership scope: ${ownershipLabels.join(', ')}.`,
         `Base reference: ${baseReference}.`,
         `Out-of-scope files: ${outOfScopeFiles.join(', ')}`,
       ].join('\n'),
@@ -294,7 +343,7 @@ const validateTicketAssociationAndScope = (argv) => {
   }
 
   console.log(
-    `Ticket association and scope checks passed (tickets: ${ticketIds.join(', ')}, base: ${baseReference}).`,
+    `Ticket association and scope checks passed (tickets: ${ticketIds.join(', ')}, ownership: ${ownershipLabels.join(', ')}, base: ${baseReference}).`,
   );
 };
 

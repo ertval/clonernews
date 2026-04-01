@@ -62,6 +62,3 @@
 - E2E runtime increases slightly due deterministic server boot and browser setup.
 - Remaining open tickets (TA-7+, TB-2+, TC-4+) still represent planned but unimplemented scope outside this hotfix.
 
-
-Now the policy gate requires a pr-message file to work. But this is very inconvinent. Some dev dont save the messages in the folder but directly send them in gitea. Can we make the automated checks not require this doc. Can we just check the current branch commits, and associate them with a ticket from the ticket list and then run all the checks we need on those files based the ticket req together with the gener CI gate req.
-Also update the template to include all test comands clearly to be run!
