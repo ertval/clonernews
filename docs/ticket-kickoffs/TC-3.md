@@ -173,3 +173,16 @@
   - responsive spacing and typography for tablet and mobile widths
 - Visual direction:
   - follows the existing warm-accent, editorial shell instead of introducing a conflicting feature theme
+
+## Step 12 — Route Wiring
+- Files:
+  - `src/main.js`
+  - `tests/unit/main.test.js`
+- Thin composition now lives in `main.js`:
+  - build one shared router
+  - build one post-detail controller from the HN adapter and `getItem` use-case
+  - on `item` routes, mount the post-detail view and render `loading` immediately
+  - when the controller resolves, map the result into a render state and repaint the mounted view
+- Current non-item behavior:
+  - `feed` and unknown routes fall back to the existing boot/feed placeholder content
+  - this keeps route wiring minimal until Track B replaces the placeholder with the real feed shell
