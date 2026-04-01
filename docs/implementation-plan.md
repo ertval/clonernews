@@ -154,7 +154,7 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 - `npm run dev` → renders the scaffold boot screen at `localhost:5173`
 - `npm run build` → produces `dist/`
 - `npm run check` → Biome passes
-- `npm run test` → Vitest exits 0 (no tests yet)
+- `npm run test` → Vitest exits 0
 
 #### T0-2: Core Contracts & Entities
 **Assignee:** Dev 1 (Track A)
