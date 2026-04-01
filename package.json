@@ -11,7 +11,7 @@
     "check": "biome check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test --pass-with-no-tests",
+    "test:e2e": "playwright test",
     "ci:guards": "node ./scripts/ci-guards.mjs",
     "ci:quality": "npm run check && npm run ci:guards && npm run test && npm run test:e2e && npm run build",
     "ci:policy": "node ./scripts/policy-gate.mjs",

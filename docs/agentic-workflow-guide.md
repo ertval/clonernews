@@ -19,7 +19,7 @@ If this guide conflicts with [AGENTS.md](../AGENTS.md), [docs/requirements.md](r
 
 This guide describes the *process layer* on top of those tracks:
 
-- **Track A owner** (Dev 1): `src/core/`, `src/infra/hn-api-adapter.js`, `tests/` (all unit, integration, e2e), `.github/workflows/`, project scaffold, CI, GitHub Pages deployment. **Zero UI work.**
+- **Track A owner** (Dev 1): `src/core/`, `src/infra/hn-api-adapter.js`, `tests/` (all unit, integration, e2e), `.gitea/workflows/` (canonical CI) and `.github/workflows/` (parity/policy), project scaffold, CI, and static deployment workflow ownership. **Zero UI work.**
 - **Track B owner** (Dev 2): `src/shared/`, `src/features/feed/`, `src/styles/`, `index.html`, `public/`, `src/app.css`, `src/main.js`. Design system, feed list, infinite scroll, app shell wiring and responsive layout.
 - **Track C owner** (Dev 3): `src/infra/cache-adapter.js`, `src/infra/throttle.js`, `src/features/post-detail/`, `src/features/comments/`, `src/features/live-banner/`, `src/features/polls/`. All four feature views plus infra utilities — self-contained, colocated, no interdependency between them.
 
@@ -215,7 +215,9 @@ If a task stalls, stop adding scope. Either finish the slice or split it.
 
 ## 12. Quick PR Template
 
-Use this structure in PR descriptions:
+Use this structure in PR descriptions.
+
+Important: this section is only a compact writing aid. To pass the repository policy gate, use the full checklist and layer confirmations from `.github/pull_request_template.md`.
 
 ```md
 ## What changed
@@ -254,15 +256,13 @@ Use repository automation to block unsafe or incomplete PRs before merge.
 
 ### What the gate enforces
 
-- Independent human approval on every PR.
-- Required PR checklist completion.
-- Audit doc and audit test synchronization.
-- Security sink checks for unsafe DOM and script-adjacent APIs.
-- Architecture boundaries: `src/core/` and `src/infra/` must not reference DOM APIs.
-- Dependency lockfile pairing when dependency metadata changes.
-- Local project checks when code or test files are touched.
+- `npm run ci:quality` passes (`check`, `ci:guards`, unit tests, e2e tests, build).
+- PR template sections/checklists are validated by `scripts/validate-pr-template.mjs` through `npm run ci:policy`.
+- Architecture boundaries are validated for `src/core/` and `src/infra/` by `scripts/enforce-architecture-boundaries.mjs`.
+- Legacy guardrails are validated by `scripts/ci-guards.mjs` (`var`, legacy `Date` API, `require`).
+- In this repository, canonical automation runs in Gitea CI at `.gitea/workflows/ci.yml`.
 
-### What the gate should block
+### What the gate should block next (hardening backlog)
 
 - `docs/audit.md` changes without matching traceability and test updates.
 - Source changes that introduce `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, string timers, `var`, or CommonJS imports.

@@ -47,16 +47,25 @@ const createFakeRouter = (initialRoute = feedRoute) => {
   };
 };
 
+// Test root creation avoids unsafe HTML sinks while preserving the same placeholder shell structure.
+const mountFeedPlaceholderRoot = () => {
+  const root = document.createElement('div');
+  root.id = 'app';
+
+  const feedPlaceholder = document.createElement('main');
+  feedPlaceholder.setAttribute('data-testid', 'feed-placeholder');
+  feedPlaceholder.textContent = 'Feed placeholder';
+
+  root.append(feedPlaceholder);
+  document.body.replaceChildren(root);
+
+  return root;
+};
+
 describe('main app route wiring', () => {
   it('mounts the post-detail flow when the initial route is an item', async () => {
     // Initial item routes should render loading first, then the mapped success state once data arrives.
-    document.body.innerHTML = `
-      <div id="app">
-        <main data-testid="feed-placeholder">Feed placeholder</main>
-      </div>
-    `;
-
-    const root = /** @type {HTMLElement} */ (document.getElementById('app'));
+    const root = mountFeedPlaceholderRoot();
     const router = createFakeRouter(itemRoute);
     const load = vi.fn(async () => ({
       ok: true,
@@ -116,13 +125,7 @@ describe('main app route wiring', () => {
 
   it('restores the feed placeholder when routing back away from the detail page', async () => {
     // Feed transitions should destroy the active detail view and put the placeholder content back.
-    document.body.innerHTML = `
-      <div id="app">
-        <main data-testid="feed-placeholder">Feed placeholder</main>
-      </div>
-    `;
-
-    const root = /** @type {HTMLElement} */ (document.getElementById('app'));
+    const root = mountFeedPlaceholderRoot();
     const router = createFakeRouter(itemRoute);
     const load = vi.fn(async () => ({
       ok: true,
