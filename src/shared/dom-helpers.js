@@ -65,3 +65,23 @@ export const clearElement = (element) => {
 
   return element;
 };
+
+// Lookup stays in one helper so shell modules avoid direct document access.
+export const getElementById = (id, target = document) => target.getElementById(id);
+
+// Child replacement is centralized so shell code can swap views without direct DOM mutation calls.
+export const replaceElementChildren = (element, ...children) => {
+  const renderableChildren = children.filter(
+    (child) => child !== null && child !== undefined && child !== false,
+  );
+  element.replaceChildren(...renderableChildren);
+
+  return element;
+};
+
+// Title updates are wrapped so app-shell code can avoid direct document mutation.
+export const setDocumentTitle = (value, target = document) => {
+  target.title = String(value);
+
+  return target.title;
+};

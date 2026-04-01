@@ -8,6 +8,7 @@ import {
 } from './features/post-detail/post-detail.render-state.js';
 import { createPostDetailView } from './features/post-detail/post-detail.view.js';
 import { createHnApiAdapter } from './infra/hn-api-adapter.js';
+import { getElementById, replaceElementChildren, setDocumentTitle } from './shared/dom-helpers.js';
 import { createHashRouter } from './shared/router.js';
 
 // The app title resets on feed transitions so placeholder and detail routes share one stable baseline.
@@ -34,7 +35,7 @@ const createDefaultPostDetailController = () =>
  * @returns {{ start(): void, stop(): void }}
  */
 export const createApp = ({
-  root = document.getElementById('app'),
+  root = getElementById('app'),
   router = createHashRouter(),
   postDetailController = createDefaultPostDetailController(),
   createPostDetailViewImpl = createPostDetailView,
@@ -63,14 +64,14 @@ export const createApp = ({
   const renderFeedRoute = () => {
     activeRouteToken += 1;
     clearCurrentView();
-    document.title = APP_TITLE;
+    setDocumentTitle(APP_TITLE);
 
     if (feedPlaceholderTemplate !== null) {
-      root.replaceChildren(cloneNode(feedPlaceholderTemplate));
+      replaceElementChildren(root, cloneNode(feedPlaceholderTemplate));
       return;
     }
 
-    root.replaceChildren();
+    replaceElementChildren(root);
   };
 
   // Item rendering mounts the feature skeleton immediately, then hydrates it once the controller resolves.
@@ -86,7 +87,7 @@ export const createApp = ({
     });
 
     currentView = view;
-    root.replaceChildren(view.element);
+    replaceElementChildren(root, view.element);
     view.render(createLoadingPostDetailState());
 
     const loadResult = await postDetailController.load(itemId);
@@ -98,10 +99,11 @@ export const createApp = ({
 
     const renderState = toPostDetailRenderState(loadResult);
     view.render(renderState);
-    document.title =
+    setDocumentTitle(
       renderState.status === 'success'
         ? `${renderState.data.viewModel.title} · ${APP_TITLE}`
-        : APP_TITLE;
+        : APP_TITLE,
+    );
   };
 
   // Route composition stays thin by mapping the shared router contract directly to feed or detail rendering.
@@ -117,7 +119,7 @@ export const createApp = ({
   return {
     // Startup renders the initial route once and then subscribes to later routechange events.
     start() {
-      document.title = APP_TITLE;
+      setDocumentTitle(APP_TITLE);
       const initialRoute = router.start();
       unsubscribeRoute = router.subscribe((event) => {
         handleRoute(event.detail);

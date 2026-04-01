@@ -19,7 +19,7 @@ This file strictly tracks the execution of the implementation plan and handles t
 - [x] **TA-3:** Get Item Use Case (comment tree; implemented and validated; integrated with TA-1 and TC-1) | Blocked by: TA-1, TC-1 (cache)
 - [x] **TA-4:** Poll Updates Use Case (implemented and validated) | Blocked by: TA-1, TC-2 (throttle)
 - [x] **TA-5:** Integration Smoke Tests (implemented and verified with merged dependencies) | Blocked by: TA-2, TA-3, TA-4; TC-1 (cache) and TC-2 (throttle) must be merged first
-- [-] **TA-6:** Audit Traceability Matrix | Blocked by: None (can start immediately)
+- [x] **TA-6:** Audit Traceability Matrix | Blocked by: None (can start immediately)
 - [ ] **TA-7:** E2E Audit Test Suite — Functional & General | Blocked by: TB-2, TB-3, TC-1, TC-2, TC-3, TC-4 (features must be merged first)
 - [ ] **TA-8:** E2E Audit Test Suite — Bonus | Blocked by: TB-2, TC-3 (comments tree)
 - [ ] **TA-9:** Performance & Accessibility QA | Blocked by: TA-7

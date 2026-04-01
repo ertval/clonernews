@@ -28,5 +28,4 @@ env/
 
 # --- Project-specific ---
 docs/audits/
-docs/pr-messages/
 pr_messages/
