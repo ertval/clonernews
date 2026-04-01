@@ -15,6 +15,9 @@ import { POST_DETAIL_RENDER_STATES } from './post-detail.render-state.js';
  * @property {(() => void)=} onBack
  */
 
+// The feed route is the smallest stable back target until Track B adds richer feed-state restoration.
+const FEED_ROUTE_HASH = '#/';
+
 // Stable test IDs give future e2e coverage one authoritative place to target this feature.
 export const POST_DETAIL_TEST_IDS = Object.freeze({
   root: 'post-detail-view',
@@ -92,6 +95,16 @@ export const createPostDetailView = ({ onBack } = {}) => {
     },
   });
 
+  // Custom back behavior can restore richer feed state later, while the fallback always returns to the feed route.
+  const navigateBack = () => {
+    if (typeof onBack === 'function') {
+      onBack();
+      return;
+    }
+
+    window.location.hash = FEED_ROUTE_HASH;
+  };
+
   // A single delegated click handler keeps interaction cleanup simple and aligns with the repo's DOM rules.
   const handleRootClick = (event) => {
     const clickTarget = event.target;
@@ -102,7 +115,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
 
     // The back action is exposed by dependency injection so routing stays outside the view.
     if (clickTarget.closest(`[data-testid="${POST_DETAIL_TEST_IDS.backButton}"]`)) {
-      onBack?.();
+      navigateBack();
     }
   };
 

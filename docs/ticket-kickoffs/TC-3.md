@@ -149,3 +149,13 @@
   - no URL keeps the URL section hidden
   - no text keeps the text section hidden
   - unsupported types fall back to the error state instead of breaking the screen
+
+## Step 10 — Back Navigation
+- Current implementation:
+  - the Back button uses a custom `onBack` callback when one is provided by the app shell
+  - otherwise it falls back to `#/`, which is the router's stable feed route
+- Why this is the smallest compatible version:
+  - Track B has not landed feed-state restoration yet, so the detail view cannot reliably restore the exact active feed tab, page, or scroll position on its own
+  - returning to `#/` still guarantees a stable path back to the feed surface without depending on unfinished shell state
+- Future dependency:
+  - restoring the exact previously active feed view depends on Track B app-shell/feed state wiring

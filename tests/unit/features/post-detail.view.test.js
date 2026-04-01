@@ -51,6 +51,19 @@ describe('post-detail view', () => {
     view.destroy();
   });
 
+  it('falls back to the feed route when no custom back callback is provided', () => {
+    // Returning to #/ is the smallest stable navigation target until Track B preserves feed tab and scroll state.
+    window.location.hash = '#/item/42';
+    const view = createPostDetailView();
+    const backButton = getByTestId(view.element, POST_DETAIL_TEST_IDS.backButton);
+
+    backButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(window.location.hash).toBe('#/');
+
+    view.destroy();
+  });
+
   it('renders a story success state with a safe link and sanitized HTML text', () => {
     // Story rendering should keep plain fields on text sinks while sanitizing only the API text field.
     const view = createPostDetailView();
