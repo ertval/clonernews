@@ -73,16 +73,17 @@ const toDisplayString = (value, fallback) =>
 
 /**
  * @param {HnItem & { type: SupportedPostDetailType }} item
+ * @param {string} fallbackTitle
  * @returns {PostDetailViewModel}
  */
-const toViewModel = (item) => {
+const toBaseViewModel = (item, fallbackTitle) => {
   const url = toOptionalString(item.url);
   const text = typeof item.text === 'string' ? item.text : '';
 
   return {
     id: item.id,
     type: item.type,
-    title: toDisplayString(item.title, 'Untitled post'),
+    title: toDisplayString(item.title, fallbackTitle),
     author: toDisplayString(item.by, 'Unknown author'),
     time: Number.isInteger(item.time) ? item.time : null,
     score: Number.isInteger(item.score) ? item.score : null,
@@ -91,6 +92,30 @@ const toViewModel = (item) => {
     text,
     hasText: text.trim().length > 0,
   };
+};
+
+/**
+ * @param {HnItem & { type: 'story' }} item
+ * @returns {PostDetailViewModel}
+ */
+const toStoryViewModel = (item) => toBaseViewModel(item, 'Untitled story');
+
+/**
+ * @param {HnItem & { type: 'job' }} item
+ * @returns {PostDetailViewModel}
+ */
+const toJobViewModel = (item) => toBaseViewModel(item, 'Untitled job');
+
+/**
+ * @param {HnItem & { type: SupportedPostDetailType }} item
+ * @returns {PostDetailViewModel}
+ */
+const toViewModel = (item) => {
+  if (item.type === 'story') {
+    return toStoryViewModel(item);
+  }
+
+  return toJobViewModel(item);
 };
 
 /**

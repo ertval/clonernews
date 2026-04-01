@@ -135,3 +135,17 @@
 - URL safety:
   - outbound `href` values are restricted to `http` and `https`
   - invalid or unsafe URLs keep the URL section hidden
+
+## Step 9 — Explicit Story vs Job Handling
+- Controller normalization:
+  - story items normalize through a dedicated `toStoryViewModel(...)` branch
+  - job items normalize through a dedicated `toJobViewModel(...)` branch
+  - both branches still tolerate missing `url`, missing `text`, and missing metadata fields
+- View rendering:
+  - success rendering now branches explicitly on `viewModel.type`
+  - story rendering keeps the optional source link and optional story text path
+  - job rendering keeps the optional link path but expects the body text to be the primary content when present
+- Resilience rules:
+  - no URL keeps the URL section hidden
+  - no text keeps the text section hidden
+  - unsupported types fall back to the error state instead of breaking the screen

@@ -199,6 +199,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
 
   // Small reset logic keeps each render branch focused on the fields that actually differ.
   const resetContent = () => {
+    element.removeAttribute('data-post-type');
     setText(metadata, '');
     setText(urlLink, '');
     urlLink.setAttribute('href', '#');
@@ -231,6 +232,41 @@ export const createPostDetailView = ({ onBack } = {}) => {
     setVisibility(status, true);
   };
 
+  // Shared URL rendering keeps the story and job branches explicit without duplicating sink logic.
+  const renderOptionalUrl = (viewModel) => {
+    const safeHref = viewModel.hasUrl && viewModel.url !== null ? toSafeHref(viewModel.url) : null;
+
+    if (safeHref === null) {
+      return;
+    }
+
+    setText(urlLink, viewModel.url);
+    urlLink.setAttribute('href', safeHref);
+    setVisibility(urlSection, true);
+  };
+
+  // Shared text rendering keeps DOMPurify usage centralized while still allowing type-specific branches.
+  const renderOptionalText = (viewModel) => {
+    if (!viewModel.hasText) {
+      return;
+    }
+
+    renderSanitizedText(textBody, viewModel.text);
+    setVisibility(textSection, textBody.childNodes.length > 0);
+  };
+
+  // Story posts may show an outbound source link and may also include supplemental story text.
+  const renderStoryContent = (viewModel) => {
+    renderOptionalUrl(viewModel);
+    renderOptionalText(viewModel);
+  };
+
+  // Job posts commonly have no link and instead lean on a larger text body, but both fields remain optional.
+  const renderJobContent = (viewModel) => {
+    renderOptionalUrl(viewModel);
+    renderOptionalText(viewModel);
+  };
+
   // Success fills the existing skeleton in place so the final UI can stay predictable for tests and CSS.
   const renderSuccess = (data) => {
     const viewModel = data?.viewModel;
@@ -241,23 +277,23 @@ export const createPostDetailView = ({ onBack } = {}) => {
     }
 
     resetContent();
+    element.dataset.postType = viewModel.type;
     setText(title, decodeHtmlEntities(viewModel.title));
     setText(status, '');
     setVisibility(status, false);
     setText(metadata, formatMetadata(viewModel));
 
-    const safeHref = viewModel.hasUrl && viewModel.url !== null ? toSafeHref(viewModel.url) : null;
-
-    if (safeHref !== null) {
-      setText(urlLink, viewModel.url);
-      urlLink.setAttribute('href', safeHref);
-      setVisibility(urlSection, true);
+    if (viewModel.type === 'story') {
+      renderStoryContent(viewModel);
+      return;
     }
 
-    if (viewModel.hasText) {
-      renderSanitizedText(textBody, viewModel.text);
-      setVisibility(textSection, textBody.childNodes.length > 0);
+    if (viewModel.type === 'job') {
+      renderJobContent(viewModel);
+      return;
     }
+
+    renderError('Unsupported post detail view model type.');
   };
 
   return {
