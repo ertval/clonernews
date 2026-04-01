@@ -7,7 +7,11 @@
 /** @typedef {import('../../core/entities/item.js').HnItem} HnItem */
 
 /**
- * @typedef {{ ok: true, data: PostDetailLoadOutput } | { ok: false, error: string }} PostDetailLoadResult
+ * @typedef {'invalid-item' | 'not-found' | 'unsupported-item' | 'load-error' | 'misconfigured-controller'} PostDetailLoadFailureReason
+ */
+
+/**
+ * @typedef {{ ok: true, data: PostDetailLoadOutput } | { ok: false, error: string, reason: PostDetailLoadFailureReason }} PostDetailLoadResult
  */
 
 /**
@@ -48,13 +52,16 @@
 
 // Local Result helpers keep the controller contract aligned with the rest of the project without throwing.
 const ok = (data) => ({ ok: true, data });
-const err = (error) => ({ ok: false, error });
+const err = (error, reason = 'load-error') => ({ ok: false, error, reason });
 
 // Positive integer validation fails early so the use-case contract is consumed deliberately.
 const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
 
 // TC-3 only covers story and job detail pages, so later ticket types are rejected here on purpose.
 const isSupportedPostDetailType = (value) => value === 'story' || value === 'job';
+
+// The controller recognizes Track A's stable not-found message so the UI can render a dedicated empty state.
+const isNotFoundError = (value) => /^Item \d+ was not found\.$/.test(value);
 
 // Nullable string normalization keeps the view free from repetitive undefined and empty-string checks.
 const toOptionalString = (value) =>
@@ -94,7 +101,11 @@ export const createPostDetailController = ({ getItem } = {}) => {
   // Dependency validation keeps the controller honest about its reliance on Track A's use-case.
   if (typeof getItem !== 'function') {
     return {
-      load: async () => err('Post detail controller requires a getItem use-case function.'),
+      load: async () =>
+        err(
+          'Post detail controller requires a getItem use-case function.',
+          'misconfigured-controller',
+        ),
     };
   }
 
@@ -102,19 +113,25 @@ export const createPostDetailController = ({ getItem } = {}) => {
     // Loading remains the only public action for now so the view can stay dumb and data-driven.
     async load(id) {
       if (!isPositiveInteger(id)) {
-        return err('Post detail controller requires a positive integer item ID.');
+        return err('Post detail controller requires a positive integer item ID.', 'invalid-item');
       }
 
       const getItemResult = await getItem(id);
 
       if (!getItemResult.ok) {
-        return err(getItemResult.error);
+        return err(
+          getItemResult.error,
+          isNotFoundError(getItemResult.error) ? 'not-found' : 'load-error',
+        );
       }
 
       const { item, comments } = getItemResult.data;
 
       if (!isSupportedPostDetailType(item.type)) {
-        return err(`Unsupported item type "${item.type}" for TC-3 post detail.`);
+        return err(
+          `Unsupported item type "${item.type}" for TC-3 post detail.`,
+          'unsupported-item',
+        );
       }
 
       return ok({

@@ -57,7 +57,13 @@
   - Keep raw `text` unchanged so sanitization still happens in the view layer with DOMPurify.
 - `load(id)` return shape:
   - Success: `{ ok: true, data: { item, comments, viewModel } }`
-  - Failure: `{ ok: false, error }`
+  - Failure: `{ ok: false, error, reason }`
+- Failure reasons:
+  - `invalid-item`
+  - `not-found`
+  - `unsupported-item`
+  - `load-error`
+  - `misconfigured-controller`
 - `viewModel` fields:
   - `id`
   - `type`
@@ -69,3 +75,22 @@
   - `hasUrl`
   - `text`
   - `hasText`
+
+## Step 6 — Render States
+- File: `src/features/post-detail/post-detail.render-state.js`
+- Explicit states:
+  - `loading`
+  - `success`
+  - `error`
+  - `not-found`
+- Mapping rules:
+  - Before `load(id)` resolves: `loading`
+  - Successful controller result: `success`
+  - `invalid-item`, `not-found`, and `unsupported-item` controller failures: `not-found`
+  - `load-error` and `misconfigured-controller` controller failures: `error`
+- State helpers:
+  - `createLoadingPostDetailState()`
+  - `createSuccessPostDetailState(data)`
+  - `createErrorPostDetailState(message)`
+  - `createNotFoundPostDetailState(message)`
+  - `toPostDetailRenderState(loadResult)`
