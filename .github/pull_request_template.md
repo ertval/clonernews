@@ -4,14 +4,14 @@
 
 - [ ] I read AGENTS.md and the agentic workflow guide.
 - [ ] I ran npm run ci:quality locally.
-- [ ] I ran npm run ci:policy against a PR body file in docs/pr-messages/.
+- [ ] I ran npm run ci:policy locally.
+- [ ] I verified my branch commits reference at least one ticket ID from docs/tickets.md.
 - [ ] I ran the applicable local checks for this change.
 - [ ] I listed the audit IDs affected by this change.
 - [ ] I checked security sinks and trust boundaries.
 - [ ] I checked architecture boundaries.
 - [ ] I checked dependency and lockfile impact.
 - [ ] I requested human review.
-- [ ] I stored this PR body under docs/pr-messages/.
 
 ## Layer boundary confirmation
 
@@ -28,7 +28,12 @@
 - 
 
 ## Tests
-- 
+- [ ] npm run check
+- [ ] npm run test
+- [ ] npm run test:e2e
+- [ ] npm run build
+- [ ] npm run ci:quality
+- [ ] npm run ci:policy
 
 ## Audit questions affected
 - 
