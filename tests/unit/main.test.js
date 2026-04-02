@@ -52,26 +52,54 @@ const createTestContainer = () => {
   const app = document.createElement('div');
   app.id = 'app';
 
-  const header = document.createElement('header');
-  header.className = 'app-header';
+  const feedPlaceholder = document.createElement('main');
+  feedPlaceholder.setAttribute('data-testid', 'feed-placeholder');
+  feedPlaceholder.textContent = 'Feed placeholder';
 
-  const main = document.createElement('main');
-  main.className = 'app-main';
+  root.append(feedPlaceholder);
+  document.body.replaceChildren(root);
 
-  const featureContainer = document.createElement('div');
-  featureContainer.className = 'app-feature';
+  return root;
+};
 
-  main.append(featureContainer);
-  app.append(header, main);
-  document.body.replaceChildren(app);
+// Banner harness keeps route tests deterministic by avoiding real poll timers and network adapters.
+const createLiveBannerHarness = () => {
+  const render = vi.fn();
+  const destroy = vi.fn();
+  const mount = vi.fn();
+  const unmount = vi.fn();
+  const refresh = vi.fn(async () => ({ ok: true, data: undefined }));
 
-  return featureContainer;
+  return {
+    createLiveBannerViewImpl: vi.fn(() => {
+      const element = document.createElement('section');
+      element.setAttribute('data-testid', 'live-banner');
+      return {
+        element,
+        render,
+        destroy,
+      };
+    }),
+    createLiveBannerControllerImpl: vi.fn(() => ({
+      mount,
+      unmount,
+      refresh,
+    })),
+    pollUpdates: {
+      poll: vi.fn(async () => ({ ok: true, data: {} })),
+      subscribe: vi.fn(() => () => {}),
+    },
+    mount,
+    unmount,
+    destroy,
+  };
 };
 
 describe('main app route wiring', () => {
   it('mounts the post-detail flow when the initial route is an item', async () => {
     // Initial item routes should render loading first, then the mapped success state once data arrives.
-    const featureContainer = createTestContainer();
+    const root = mountFeedPlaceholderRoot();
+    const liveBannerHarness = createLiveBannerHarness();
     const router = createFakeRouter(itemRoute);
     const load = vi.fn(async () => ({
       ok: true,
@@ -105,6 +133,9 @@ describe('main app route wiring', () => {
       router,
       postDetailController: { load },
       createPostDetailViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
     });
 
     app.start();
@@ -155,9 +186,10 @@ describe('main app route wiring', () => {
     app.stop();
   });
 
-  it('switches from detail to feed by unmounting detail and mounting feed', async () => {
-    // Routing from item to feed should clean up the detail view and mount the feed.
-    const featureContainer = createTestContainer();
+  it('restores the feed placeholder when routing back away from the detail page', async () => {
+    // Feed transitions should destroy the active detail view and put the placeholder content back.
+    const root = mountFeedPlaceholderRoot();
+    const liveBannerHarness = createLiveBannerHarness();
     const router = createFakeRouter(itemRoute);
     const load = vi.fn(async () => ({
       ok: true,
@@ -200,7 +232,9 @@ describe('main app route wiring', () => {
       router,
       postDetailController: { load },
       createPostDetailViewImpl,
-      createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
     });
 
     app.start();
@@ -211,8 +245,14 @@ describe('main app route wiring', () => {
     await flushMicrotasks();
 
     expect(destroy).toHaveBeenCalledTimes(1);
-    expect(feedMount).toHaveBeenCalledTimes(1); // mounted once when routing to feed
+    expect(liveBannerHarness.mount).toHaveBeenCalledTimes(1);
+    expect(root.firstElementChild?.getAttribute('data-testid')).toBe('live-banner');
+    expect(root.querySelector('[data-testid="feed-placeholder"]')).not.toBeNull();
+    expect(root.textContent).toContain('Feed placeholder');
 
     app.stop();
+
+    expect(liveBannerHarness.unmount).toHaveBeenCalledTimes(1);
+    expect(liveBannerHarness.destroy).toHaveBeenCalledTimes(1);
   });
 });

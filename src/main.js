@@ -1,9 +1,9 @@
 import './app.css';
 
 import { createGetItemUseCase } from './core/use-cases/get-item.js';
-import { createListItemsUseCase } from './core/use-cases/list-items.js';
-import { createFeedController } from './features/feed/feed.controller.js';
-import { createFeedView } from './features/feed/feed.view.js';
+import { createPollUpdatesUseCase } from './core/use-cases/poll-updates.js';
+import { createLiveBannerController } from './features/live-banner/live-banner.controller.js';
+import { createLiveBannerView } from './features/live-banner/live-banner.view.js';
 import { createPostDetailController } from './features/post-detail/post-detail.controller.js';
 import {
   createLoadingPostDetailState,
@@ -42,8 +42,18 @@ const createDefaultGetItemUseCase = () =>
 
 const createDefaultPostDetailController = () =>
   createPostDetailController({
-    getItem: createDefaultGetItemUseCase(),
+    getItem: createGetItemUseCase({
+      api: createHnApiAdapter(),
+    }),
   });
+
+// Live polling stays behind a core use-case so shell code consumes only explicit Result-driven contracts.
+const createDefaultPollUpdates = () =>
+  createPollUpdatesUseCase({
+    api: createHnApiAdapter(),
+  });
+
+const ok = (data) => ({ ok: true, data });
 
 /**
  * @param {{
@@ -52,7 +62,10 @@ const createDefaultPostDetailController = () =>
  *   feedController?: ReturnType<typeof createDefaultFeedController>,
  *   createFeedViewImpl?: typeof createFeedView,
  *   postDetailController?: { load(id: number): Promise<{ ok: true, data: object } | { ok: false, error: string, reason?: string }> },
+ *   pollUpdates?: { poll(): Promise<{ ok: true, data: object } | { ok: false, error: string }>, subscribe(callback: (payload: object) => void): () => void },
  *   createPostDetailViewImpl?: typeof createPostDetailView,
+ *   createLiveBannerViewImpl?: typeof createLiveBannerView,
+ *   createLiveBannerControllerImpl?: typeof createLiveBannerController,
  * }=} dependencies
  * @returns {{ start(): void, stop(): void }}
  */
@@ -63,6 +76,9 @@ export const createApp = ({
   createFeedViewImpl = createFeedView,
   postDetailController = createDefaultPostDetailController(),
   createPostDetailViewImpl = createPostDetailView,
+  pollUpdates = createDefaultPollUpdates(),
+  createLiveBannerViewImpl = createLiveBannerView,
+  createLiveBannerControllerImpl = createLiveBannerController,
 } = {}) => {
   // Missing feature container prevents routing logic from crashing; graceful degradation for tests.
   if (!isHtmlElement(featureContainer)) {
@@ -73,35 +89,68 @@ export const createApp = ({
   }
 
   let currentView = null;
+  let currentLiveBannerView = null;
+  let currentLiveBannerController = null;
   let unsubscribeRoute = null;
   let activeRouteToken = 0;
 
-  // Active feature views own listeners and state, so they are destroyed before route content is replaced.
+  // The refresh callback currently only acknowledges updates because feed-data hydration stays owned by Track B.
+  const refreshFeed = async () => ok(undefined);
+
+  // Banner teardown is centralized so route transitions never leak timers or button listeners.
+  const clearLiveBanner = () => {
+    currentLiveBannerController?.unmount?.();
+    currentLiveBannerController = null;
+    currentLiveBannerView?.destroy?.();
+    currentLiveBannerView = null;
+  };
+
+  // Active feature views own listeners, so they are destroyed before route content is replaced.
   const clearCurrentView = () => {
-    if (currentView?.destroy) {
-      currentView.destroy();
-    }
-
-    if (currentView?.unmount) {
-      currentView.unmount();
-    }
-
+    clearLiveBanner();
+    currentView?.destroy?.();
     currentView = null;
   };
 
-  // Feed rendering mounts the feed feature into the container.
+  // Banner wiring stays scoped to feed rendering so detail routes do not keep polling in the background.
+  const createFeedBanner = () => {
+    let bannerControllerRef = null;
+
+    const bannerView = createLiveBannerViewImpl({
+      onRefresh: () => {
+        void bannerControllerRef?.refresh();
+      },
+    });
+
+    bannerControllerRef = createLiveBannerControllerImpl({
+      pollUpdates,
+      view: bannerView,
+      onRefresh: refreshFeed,
+    });
+
+    return {
+      view: bannerView,
+      controller: bannerControllerRef,
+    };
+  };
+
+  // Feed rendering is intentionally tiny because Track B still owns the final feed shell and state restoration.
   const renderFeedRoute = () => {
     activeRouteToken += 1;
     clearCurrentView();
     setDocumentTitle(APP_TITLE);
 
-    const feedView = createFeedViewImpl({
-      container: featureContainer,
-      controller: feedController,
-    });
+    const feedBanner = createFeedBanner();
+    currentLiveBannerView = feedBanner.view;
+    currentLiveBannerController = feedBanner.controller;
 
-    currentView = feedView;
-    feedView.mount();
+    replaceElementChildren(root, feedBanner.view.element);
+
+    if (feedPlaceholderTemplate !== null) {
+      root.append(cloneDomNode(feedPlaceholderTemplate));
+    }
+
+    feedBanner.controller.mount();
   };
 
   // Item rendering mounts the feature skeleton immediately, then hydrates it once the controller resolves.
