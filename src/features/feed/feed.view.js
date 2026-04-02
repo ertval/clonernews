@@ -3,8 +3,9 @@
  * Public API: createFeedView({ container, controller }) mounts and manages DOM updates.
  * Implementation notes: IntersectionObserver tracks sentinel element for page loads; uses DocumentFragment
  * for batch DOM insertions; observer cleanup prevents memory leaks; loading flag prevents duplicate requests.
- */
+*/
 
+import './feed.css';
 import { appendChildren, clearElement, createElement } from '../../shared/dom-helpers.js';
 import { formatRelativeTime } from '../../shared/time-format.js';
 
