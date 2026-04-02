@@ -24,6 +24,8 @@ const FEED_TYPES = Object.freeze([
   { id: 'top', label: 'Top' },
   { id: 'new', label: 'New' },
   { id: 'job', label: 'Jobs' },
+  { id: 'ask', label: 'Ask HN' },
+  { id: 'show', label: 'Show HN' },
 ]);
 
 /**
@@ -57,11 +59,32 @@ const createStoryCard = (item) => {
     },
   });
 
-  // Title (link will be wired by controller/app shell later).
-  const titleEl = createElement('h3', {
-    className: 'feed-card__title',
-    text: item.title,
-  });
+  // Title rendered as a safe anchor element, or plain h3 if no URL.
+  // External URLs use item.url; internal item links use hash routing.
+  let titleEl;
+  if (item.url) {
+    // Safe anchor for external story/job links with explicit href.
+    const anchor = createElement('a', {
+      text: item.title,
+      attributes: {
+        href: item.url,
+        rel: 'noopener noreferrer',
+        target: '_blank',
+        'data-testid': 'card-title-link',
+      },
+    });
+    titleEl = createElement('h3', {
+      className: 'feed-card__title',
+      children: [anchor],
+    });
+  } else {
+    // Fallback to plain title for items without external URL.
+    titleEl = createElement('h3', {
+      className: 'feed-card__title',
+      text: item.title,
+      attributes: { 'data-testid': 'card-title' },
+    });
+  }
 
   // Metadata row: score, author, time, comment count.
   const metadata = createElement('div', {

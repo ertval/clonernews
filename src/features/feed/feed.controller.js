@@ -22,7 +22,7 @@
  * @property {() => void} unmount
  */
 
-const FEED_TYPES = Object.freeze(['top', 'new', 'job']);
+const FEED_TYPES = Object.freeze(['top', 'new', 'job', 'ask', 'show']);
 const DEFAULT_PAGE_SIZE = 20;
 
 /**
@@ -33,6 +33,8 @@ export const createFeedController = ({ listItems, container }) => {
   // Track current feed type and abort controller across tab switches.
   let currentFeedType = 'top';
   let currentAbortController = null;
+  // Track the current request ID so we can ignore stale responses.
+  let currentRequestId = 0;
 
   // Validate dependencies on wiring to fail fast.
   if (typeof listItems !== 'function') {
@@ -55,6 +57,10 @@ export const createFeedController = ({ listItems, container }) => {
       currentAbortController.abort();
     }
 
+    // Increment request ID so stale responses are ignored if a newer request is already in flight.
+    currentRequestId += 1;
+    const requestId = currentRequestId;
+
     currentAbortController = new AbortController();
     onStateChange([], true);
 
@@ -65,6 +71,11 @@ export const createFeedController = ({ listItems, container }) => {
         limit: DEFAULT_PAGE_SIZE,
       });
 
+      // Ignore stale responses if a newer request has already been initiated.
+      if (requestId !== currentRequestId) {
+        return;
+      }
+
       if (!result.ok) {
         onStateChange([], false, result.error);
         return;
@@ -72,6 +83,11 @@ export const createFeedController = ({ listItems, container }) => {
 
       onStateChange(result.data.items, false);
     } catch (error) {
+      // Ignore errors from aborted or stale requests.
+      if (requestId !== currentRequestId) {
+        return;
+      }
+
       const errorMsg = error instanceof Error ? error.message : 'Failed to load feed.';
       onStateChange([], false, errorMsg);
     }
