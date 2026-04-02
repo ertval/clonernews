@@ -28,7 +28,7 @@ This file strictly tracks the execution of the implementation plan and handles t
 ## Track B — Shared Utilities, Design System, Feed & App Shell
 *Owner: Dev 2*
 - [x] **TB-1:** Design System (CSS Tokens & Global Styles) | Blocked by: T0-1
-- [ ] **TB-2:** Feed View — Tab Navigation & Story List | Blocked by: T0-3, TB-1
+- [x] **TB-2:** Feed View — Tab Navigation & Story List | Blocked by: T0-3, TB-1
 - [ ] **TB-3:** Infinite Scroll / Load More | Blocked by: TB-2
 - [ ] **TB-4:** App Shell, Routing & Responsive Layout | Blocked by: TB-1, TB-2
 
