@@ -28,7 +28,7 @@ describe('post-detail render state', () => {
   });
 
   it('maps not-found style controller failures to the not-found render state', () => {
-    // Invalid ids, missing items, and unsupported types all intentionally share one empty-state UI branch.
+    // Invalid ids, missing items, and still-unsupported types all intentionally share one empty-state UI branch.
     const invalidItemState = toPostDetailRenderState({
       ok: false,
       error: 'Bad route param',
@@ -41,14 +41,14 @@ describe('post-detail render state', () => {
     });
     const unsupportedItemState = toPostDetailRenderState({
       ok: false,
-      error: 'Unsupported item type "poll" for TC-3 post detail.',
+      error: 'Unsupported item type "comment" for post detail.',
       reason: 'unsupported-item',
     });
 
     expect(invalidItemState).toEqual(createNotFoundPostDetailState('Bad route param'));
     expect(notFoundState).toEqual(createNotFoundPostDetailState('Item 99 was not found.'));
     expect(unsupportedItemState).toEqual(
-      createNotFoundPostDetailState('Unsupported item type "poll" for TC-3 post detail.'),
+      createNotFoundPostDetailState('Unsupported item type "comment" for post detail.'),
     );
   });
 
