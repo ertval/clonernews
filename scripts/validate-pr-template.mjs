@@ -4,6 +4,7 @@
  * Notes: In local runs, pass `--file <path>` pointing to a markdown file containing the PR body.
  */
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -41,6 +42,8 @@ const REQUIRED_LAYER_CHECKBOXES = Object.freeze([
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const PR_MESSAGE_DIRECTORY = path.join('docs', 'pr-messages');
+
 const parseFileArgument = (argv) => {
   for (let index = 2; index < argv.length; index += 1) {
     const token = argv[index];
@@ -71,6 +74,35 @@ const parseFileArgument = (argv) => {
 
 const resolveEventPath = () =>
   process.env.GITHUB_EVENT_PATH || process.env.GITEA_EVENT_PATH || process.env.EVENT_PATH;
+
+const getCurrentBranchName = () => {
+  const result = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+    encoding: 'utf8',
+  });
+
+  if (typeof result.status === 'number' && result.status === 0) {
+    return result.stdout.trim();
+  }
+
+  return '';
+};
+
+const extractTicketFromBranchName = (branchName) => {
+  const match = branchName.match(/\b(T0-\d+|TA-\d+|TB-\d+|TC-\d+)\b/i);
+  return match ? match[1].toUpperCase() : undefined;
+};
+
+const resolveAutoLocalFilePath = () => {
+  const branchName = getCurrentBranchName();
+  const ticketId = extractTicketFromBranchName(branchName);
+
+  if (!ticketId) {
+    return undefined;
+  }
+
+  const candidatePath = path.join(PR_MESSAGE_DIRECTORY, `${ticketId}.md`);
+  return existsSync(candidatePath) ? candidatePath : undefined;
+};
 
 const loadBodyFromEvent = (eventPath) => {
   if (!existsSync(eventPath)) {
@@ -108,8 +140,17 @@ const resolveBodySource = (argv) => {
     };
   }
 
+  const autoFilePath = resolveAutoLocalFilePath();
+
+  if (autoFilePath) {
+    return {
+      body: loadBodyFromFile(autoFilePath),
+      sourceLabel: `auto-file (${path.relative(process.cwd(), autoFilePath)})`,
+    };
+  }
+
   throw new Error(
-    'Missing PR body source. Use --file <path> locally, or rely on GITHUB_EVENT_PATH/GITEA_EVENT_PATH in CI.',
+    'Missing PR body source. Use --file <path> locally, rely on GITHUB_EVENT_PATH/GITEA_EVENT_PATH in CI, or use a branch name containing T0-*/TA-*/TB-*/TC-* with a matching docs/pr-messages/<ticket>.md file.',
   );
 };
 

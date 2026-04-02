@@ -126,6 +126,7 @@ clonernews/
 ### Track B — Shared Utilities, Design System, Feed & App Shell
 **Owner:** Dev 2
 **Scope:** `src/shared/`, `src/styles/`, `src/features/feed/`, `index.html`, `public/`, `src/app.css`, `src/main.js`.
+**Ownership note:** Track B may edit `tests/unit/features/feed/` for feed-specific behavior and `data-testid` contract updates, with Track A review required before merge.
 **Character:** The UI foundation — reactive signals, safe DOM helpers, router, time formatter, design tokens, the feed list with tab navigation and infinite scroll, and the overall responsive app shell wiring.
 **Estimated effort:** ~28–32h
 
