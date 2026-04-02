@@ -16,7 +16,7 @@
     "ci:quality": "npm run check && npm run ci:guards && npm run test && npm run test:e2e && npm run build",
     "ci:policy": "node ./scripts/policy-gate.mjs",
     "ci": "npm run ci:quality",
-    "ci:all": "npm run ci:quality && npm run ci:policy --"
+    "ci:all": "npm run ci:quality && npm run ci:policy"
   },
   "dependencies": {
     "dompurify": "^3.2.6"

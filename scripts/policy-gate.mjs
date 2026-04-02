@@ -1,7 +1,7 @@
 /*
- * Purpose: Run PR template validation and architecture boundary checks as one policy gate command.
+ * Purpose: Run policy checks that validate PR metadata, ticket-track ownership scope, and architecture boundaries.
  * Public API: Command-line script used by `npm run ci:policy`.
- * Notes: CLI args are forwarded only to validate-pr-template.mjs (for `--file` local usage).
+ * Notes: CLI args are forwarded to validate-pr-template.mjs (`--file` and `--base` are supported).
  */
 
 import { spawnSync } from 'node:child_process';

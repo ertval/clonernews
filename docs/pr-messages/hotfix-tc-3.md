@@ -61,3 +61,4 @@
 ## Risks
 - E2E runtime increases slightly due deterministic server boot and browser setup.
 - Remaining open tickets (TA-7+, TB-2+, TC-4+) still represent planned but unimplemented scope outside this hotfix.
+
