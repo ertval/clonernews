@@ -1,6 +1,9 @@
 import './app.css';
 
 import { createGetItemUseCase } from './core/use-cases/get-item.js';
+import { createListItemsUseCase } from './core/use-cases/list-items.js';
+import { createFeedController } from './features/feed/feed.controller.js';
+import { createFeedView } from './features/feed/feed.view.js';
 import { createPostDetailController } from './features/post-detail/post-detail.controller.js';
 import {
   createLoadingPostDetailState,
@@ -9,9 +12,7 @@ import {
 import { createPostDetailView } from './features/post-detail/post-detail.view.js';
 import { createHnApiAdapter } from './infra/hn-api-adapter.js';
 import {
-  cloneDomNode,
   getElementById,
-  getFirstElementChild,
   isHtmlElement,
   replaceElementChildren,
   setDocumentTitle,
@@ -21,61 +22,86 @@ import { createHashRouter } from './shared/router.js';
 // The app title resets on feed transitions so placeholder and detail routes share one stable baseline.
 const APP_TITLE = 'clonernews';
 
-// The production controller wires Track A's use-case and infra adapter into the Track C detail feature.
+// Production defaults for controllers and use-cases.
+const createDefaultHnApiAdapter = () => createHnApiAdapter();
+
+const createDefaultListItemsUseCase = () =>
+  createListItemsUseCase({
+    api: createDefaultHnApiAdapter(),
+  });
+
+const createDefaultFeedController = () =>
+  createFeedController({
+    listItems: createDefaultListItemsUseCase(),
+  });
+
+const createDefaultGetItemUseCase = () =>
+  createGetItemUseCase({
+    api: createDefaultHnApiAdapter(),
+  });
+
 const createDefaultPostDetailController = () =>
   createPostDetailController({
-    getItem: createGetItemUseCase({
-      api: createHnApiAdapter(),
-    }),
+    getItem: createDefaultGetItemUseCase(),
   });
 
 /**
  * @param {{
- *   root?: HTMLElement | null,
+ *   featureContainer?: HTMLElement | null,
  *   router?: ReturnType<typeof createHashRouter>,
+ *   feedController?: ReturnType<typeof createDefaultFeedController>,
+ *   createFeedViewImpl?: typeof createFeedView,
  *   postDetailController?: { load(id: number): Promise<{ ok: true, data: object } | { ok: false, error: string, reason?: string }> },
  *   createPostDetailViewImpl?: typeof createPostDetailView,
  * }=} dependencies
  * @returns {{ start(): void, stop(): void }}
  */
 export const createApp = ({
-  root = getElementById('app'),
+  featureContainer = getElementById('app').querySelector('.app-feature'),
   router = createHashRouter(),
+  feedController = createDefaultFeedController(),
+  createFeedViewImpl = createFeedView,
   postDetailController = createDefaultPostDetailController(),
   createPostDetailViewImpl = createPostDetailView,
 } = {}) => {
-  // Missing roots are tolerated so tests and partial shells can import the module without crashing.
-  if (!isHtmlElement(root)) {
+  // Missing feature container prevents routing logic from crashing; graceful degradation for tests.
+  if (!isHtmlElement(featureContainer)) {
     return {
       start() {},
       stop() {},
     };
   }
 
-  // The initial shell doubles as the temporary feed route until Track B replaces it with the real feed UI.
-  const feedPlaceholderTemplate = cloneDomNode(getFirstElementChild(root));
   let currentView = null;
   let unsubscribeRoute = null;
   let activeRouteToken = 0;
 
-  // Active feature views own listeners, so they are destroyed before route content is replaced.
+  // Active feature views own listeners and state, so they are destroyed before route content is replaced.
   const clearCurrentView = () => {
-    currentView?.destroy?.();
+    if (currentView?.destroy) {
+      currentView.destroy();
+    }
+
+    if (currentView?.unmount) {
+      currentView.unmount();
+    }
+
     currentView = null;
   };
 
-  // Feed rendering is intentionally tiny because Track B still owns the final feed shell and state restoration.
+  // Feed rendering mounts the feed feature into the container.
   const renderFeedRoute = () => {
     activeRouteToken += 1;
     clearCurrentView();
     setDocumentTitle(APP_TITLE);
 
-    if (feedPlaceholderTemplate !== null) {
-      replaceElementChildren(root, cloneDomNode(feedPlaceholderTemplate));
-      return;
-    }
+    const feedView = createFeedViewImpl({
+      container: featureContainer,
+      controller: feedController,
+    });
 
-    replaceElementChildren(root);
+    currentView = feedView;
+    feedView.mount();
   };
 
   // Item rendering mounts the feature skeleton immediately, then hydrates it once the controller resolves.
@@ -91,7 +117,7 @@ export const createApp = ({
     });
 
     currentView = view;
-    replaceElementChildren(root, view.element);
+    replaceElementChildren(featureContainer, view.element);
     view.render(createLoadingPostDetailState());
 
     const loadResult = await postDetailController.load(itemId);
