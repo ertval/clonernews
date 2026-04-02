@@ -6,8 +6,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  LIVE_BANNER_TEST_IDS,
   createLiveBannerView,
+  LIVE_BANNER_TEST_IDS,
 } from '../../../src/features/live-banner/live-banner.view.js';
 
 // Data-testid lookup includes the root node itself so wrapper-level assertions stay direct.

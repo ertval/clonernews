@@ -120,7 +120,7 @@ export const createLiveBannerController = ({
     // The view receives only the minimal visible/hidden contract, not the raw update payload.
     render(createVisibleBannerState(updateCount));
   };
-  
+
   const runPollTick = () => {
     if (typeof pollUpdates?.poll !== 'function') {
       return;
