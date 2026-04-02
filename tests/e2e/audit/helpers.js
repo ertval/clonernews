@@ -262,7 +262,9 @@ export const waitForItemRoute = async (page, timeoutMs = 10_000) => {
 
 export const openPostFromFeed = async ({ page, feedTabSelectors = [], postLinkSelectors }) => {
   if (feedTabSelectors.length > 0) {
-    const feedTab = await findFirstLocator(page, feedTabSelectors);
+    const feedTab = await waitForAnySelector(page, feedTabSelectors, {
+      timeoutMs: 8_000,
+    });
 
     if (!feedTab) {
       return {
@@ -274,7 +276,9 @@ export const openPostFromFeed = async ({ page, feedTabSelectors = [], postLinkSe
     await feedTab.click();
   }
 
-  const postLink = await findFirstLocator(page, postLinkSelectors);
+  const postLink = await waitForAnySelector(page, postLinkSelectors, {
+    timeoutMs: 10_000,
+  });
 
   if (!postLink) {
     return {

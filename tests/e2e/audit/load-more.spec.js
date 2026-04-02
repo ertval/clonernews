@@ -7,6 +7,7 @@ import {
   findFirstLocator,
   LOAD_MORE_SELECTORS,
   LOAD_MORE_SENTINEL_SELECTORS,
+  waitForAnySelector,
 } from './helpers.js';
 
 const FEED_ITEM_QUERY = FEED_ITEM_SELECTORS.join(', ');
@@ -53,6 +54,7 @@ test('AUDIT-F-04 load more posts without errors and without request spamming', a
 
   try {
     await page.goto('/');
+    await waitForAnySelector(page, FEED_ITEM_SELECTORS, { timeoutMs: 10_000 });
 
     const feedItems = page.locator(FEED_ITEM_QUERY);
     const baselineCount = await feedItems.count();

@@ -23,7 +23,7 @@
  * @property {(onStateChange: Function) => Promise<void>} loadMorePage
  */
 
-const FEED_TYPES = Object.freeze(['top', 'new', 'job', 'ask', 'show']);
+const FEED_TYPES = Object.freeze(['top', 'new', 'job', 'ask', 'show', 'poll']);
 const DEFAULT_PAGE_SIZE = 20;
 
 /**

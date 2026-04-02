@@ -11,6 +11,7 @@ import {
   POST_LINK_SELECTORS,
   readFirstNumericSignal,
   STRICT_POST_LINK_SELECTORS,
+  waitForAnySelector,
 } from './helpers.js';
 
 const FEED_ITEM_QUERY = FEED_ITEM_SELECTORS.join(', ');
@@ -61,8 +62,8 @@ test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
   }
 
   const storyLink =
-    (await findFirstLocator(page, STRICT_POST_LINK_SELECTORS.stories)) ??
-    (await findFirstLocator(page, POST_LINK_SELECTORS.stories));
+    (await waitForAnySelector(page, STRICT_POST_LINK_SELECTORS.stories, { timeoutMs: 6_000 })) ??
+    (await waitForAnySelector(page, POST_LINK_SELECTORS.stories, { timeoutMs: 6_000 }));
 
   test.skip(
     !storyLink,
@@ -77,8 +78,10 @@ test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
   }
 
   const jobLink =
-    (await findFirstLocator(page, STRICT_POST_LINK_SELECTORS.jobs)) ??
-    (jobsTab ? await findFirstLocator(page, POST_LINK_SELECTORS.jobs) : null);
+    (await waitForAnySelector(page, STRICT_POST_LINK_SELECTORS.jobs, { timeoutMs: 6_000 })) ??
+    (jobsTab
+      ? await waitForAnySelector(page, POST_LINK_SELECTORS.jobs, { timeoutMs: 6_000 })
+      : null);
 
   test.skip(
     !jobLink,
@@ -93,8 +96,10 @@ test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
   }
 
   const pollLink =
-    (await findFirstLocator(page, STRICT_POST_LINK_SELECTORS.polls)) ??
-    (pollsTab ? await findFirstLocator(page, POST_LINK_SELECTORS.polls) : null);
+    (await waitForAnySelector(page, STRICT_POST_LINK_SELECTORS.polls, { timeoutMs: 6_000 })) ??
+    (pollsTab
+      ? await waitForAnySelector(page, POST_LINK_SELECTORS.polls, { timeoutMs: 6_000 })
+      : null);
 
   test.skip(
     !pollLink,
@@ -111,6 +116,8 @@ test('AUDIT-G-02 posts are ordered newest-to-oldest', async ({ page }) => {
   if (storyTab) {
     await storyTab.click();
   }
+
+  await waitForAnySelector(page, FEED_ITEM_SELECTORS, { timeoutMs: 10_000 });
 
   const feedItems = page.locator(FEED_ITEM_QUERY);
   const feedItemCount = await feedItems.count();
