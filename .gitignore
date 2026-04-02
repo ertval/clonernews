@@ -27,6 +27,6 @@ Thumbs.db
 env/
 
 # --- Project-specific ---
-docs/audits/
 docs/pr-messages/
+docs/audits/
 pr_messages/

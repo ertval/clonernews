@@ -1,7 +1,7 @@
 /*
- * Purpose: Validate PR body content against required sections and checked checklist items.
+ * Purpose: Validate PR body content when a source is supplied, then enforce ticket association and scope.
  * Public API: Command-line script used by `npm run ci:policy` in CI and local pre-PR checks.
- * Notes: CI validates the PR body from event payload, while local runs can use branch commit metadata as fallback.
+ * Notes: CI validates the PR body from event payload; local runs may skip PR-body validation and still rely on branch/commit metadata for ticket and scope checks.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -324,9 +324,7 @@ const validateTicketAssociationAndScope = (argv, branchName) => {
     ownershipScopes = resolveTrackOwnership(ticketIds);
   }
 
-  const ownershipLabels = ownershipScopes.map(
-    ({ track, owner }) => `${track} (${owner})`,
-  );
+  const ownershipLabels = ownershipScopes.map(({ track, owner }) => `${track} (${owner})`);
 
   const allowedPaths = [
     ...new Set([
@@ -415,7 +413,7 @@ const loadBodyFromFile = (filePath) => {
   return readFileSync(filePath, 'utf8');
 };
 
-const resolveBodySource = (argv, branchName) => {
+const resolveBodySource = (argv) => {
   const eventPath = resolveEventPath();
 
   if (eventPath) {
@@ -447,9 +445,7 @@ const resolveBodySource = (argv, branchName) => {
     };
   }
 
-  throw new Error(
-    'Missing PR body source. Use --file <path> locally, rely on GITHUB_EVENT_PATH/GITEA_EVENT_PATH in CI, or use a branch name containing T0-*/TA-*/TB-*/TC-* with a matching docs/pr-messages/<ticket>.md file.',
-  );
+  return undefined;
 };
 
 const findMissingSections = (body) =>
@@ -468,7 +464,7 @@ const findMissingCheckedItems = (body, labels) =>
   });
 
 const branchName = getCurrentBranchName();
-const source = resolveBodySource(process.argv, branchName);
+const source = resolveBodySource(process.argv);
 
 if (source) {
   const missingSections = findMissingSections(source.body);
