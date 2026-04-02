@@ -1,5 +1,5 @@
 // Post-detail controller tests pin the Track C normalization contract before route wiring lands.
-// Public API under test: createPostDetailController and its load(id) behavior for story/job detail flows.
+// Public API under test: createPostDetailController and its load(id) behavior for story/job/poll detail flows.
 // Constraints: tests stay pure, mock getItem directly, and verify Result contracts without touching the DOM.
 import { describe, expect, it, vi } from 'vitest';
 
@@ -137,14 +137,94 @@ describe('post-detail controller', () => {
     });
   });
 
-  it('rejects unsupported post types for TC-3', async () => {
-    // Polls and comments belong to later tickets, so the controller should fail explicitly for them here.
+  it('normalizes poll items into a poll view model for the poll subview', async () => {
+    // Poll normalization should preserve resolved option order and precomputed bar-chart data.
     const getItem = vi.fn(async () =>
       ok({
         item: {
           id: 33,
           type: 'poll',
-          title: 'Unsupported for TC-3',
+          title: 'Best runtime?',
+          by: 'dang',
+          time: 3_300,
+          text: '<p>Vote now</p>',
+          parts: [
+            {
+              id: 331,
+              type: 'pollopt',
+              text: 'Node.js',
+              score: 10,
+            },
+            {
+              id: 332,
+              type: 'pollopt',
+              text: 'Deno',
+              score: 8,
+            },
+          ],
+        },
+        comments: [],
+      }),
+    );
+    const controller = createPostDetailController({ getItem });
+
+    const result = await controller.load(33);
+
+    expect(result.ok).toBe(true);
+
+    if (!result.ok) {
+      throw new Error('Expected poll items to normalize successfully.');
+    }
+
+    expect(result.data).toEqual(
+      expect.objectContaining({
+        item: expect.objectContaining({ id: 33, type: 'poll' }),
+        comments: [],
+        viewModel: expect.objectContaining({
+          id: 33,
+          type: 'poll',
+          title: 'Best runtime?',
+          author: 'dang',
+          time: 3_300,
+          text: '<p>Vote now</p>',
+          hasText: true,
+          totalVotes: 18,
+          optionCount: 2,
+          leadingScore: 10,
+          hasOptions: true,
+        }),
+      }),
+    );
+    expect(result.data.viewModel.options).toHaveLength(2);
+    expect(result.data.viewModel.options[0]).toEqual(
+      expect.objectContaining({
+        id: 331,
+        position: 1,
+        text: 'Node.js',
+        score: 10,
+      }),
+    );
+    expect(result.data.viewModel.options[0].voteRatio).toBeCloseTo(10 / 18);
+    expect(result.data.viewModel.options[0].barWidthPercent).toBeCloseTo(55.5555555556);
+    expect(result.data.viewModel.options[1]).toEqual(
+      expect.objectContaining({
+        id: 332,
+        position: 2,
+        text: 'Deno',
+        score: 8,
+      }),
+    );
+    expect(result.data.viewModel.options[1].voteRatio).toBeCloseTo(8 / 18);
+    expect(result.data.viewModel.options[1].barWidthPercent).toBeCloseTo(44.4444444444);
+  });
+
+  it('rejects unsupported post types that still fall outside the detail workflow', async () => {
+    // Comment nodes still belong to the comments feature rather than the post-detail success path.
+    const getItem = vi.fn(async () =>
+      ok({
+        item: {
+          id: 33,
+          type: 'comment',
         },
         comments: [],
       }),
@@ -155,7 +235,7 @@ describe('post-detail controller', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: 'Unsupported item type "poll" for TC-3 post detail.',
+      error: 'Unsupported item type "comment" for post detail.',
       reason: 'unsupported-item',
     });
   });
