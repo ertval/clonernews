@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { COMMENTS_TREE_TEST_IDS } from '../../../src/features/comments/comments-tree.view.js';
+import { POLL_TEST_IDS } from '../../../src/features/polls/poll.view.js';
 import {
   createErrorPostDetailState,
   createLoadingPostDetailState,
@@ -196,6 +197,158 @@ describe('post-detail view', () => {
     expect(textBody?.textContent).toContain('Now hiring');
     expect(commentsRoot?.hidden).toBe(true);
     expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment)).toHaveLength(0);
+
+    view.destroy();
+  });
+
+  it('renders poll success states through the poll subview and hides story-only surfaces', () => {
+    // Poll posts should hand off to the poll feature instead of reusing the story/job content blocks.
+    const view = createPostDetailView();
+    const state = createSuccessPostDetailState({
+      comments: [],
+      viewModel: {
+        id: 70,
+        type: 'poll',
+        title: 'Best JavaScript runtime?',
+        author: 'dang',
+        time: null,
+        text: '<p>Choose a <strong>winner</strong>.</p><script>boom()</script>',
+        hasText: true,
+        totalVotes: 20,
+        optionCount: 3,
+        leadingScore: 12,
+        hasOptions: true,
+        options: [
+          {
+            id: 701,
+            position: 1,
+            text: '<span>Node.js</span>',
+            hasText: true,
+            score: 12,
+            voteRatio: 0.6,
+            barWidthPercent: 60,
+          },
+          {
+            id: 702,
+            position: 2,
+            text: '',
+            hasText: false,
+            score: 3,
+            voteRatio: 0.15,
+            barWidthPercent: 15,
+          },
+          {
+            id: 703,
+            position: 3,
+            text: '<em>Deno</em>',
+            hasText: true,
+            score: 5,
+            voteRatio: 0.25,
+            barWidthPercent: 25,
+          },
+        ],
+      },
+    });
+
+    view.render(state);
+
+    const title = getByTestId(view.element, POST_DETAIL_TEST_IDS.title);
+    const metadata = getByTestId(view.element, POST_DETAIL_TEST_IDS.metadata);
+    const urlSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.urlSection);
+    const textSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.textSection);
+    const commentsRoot = getByTestId(view.element, COMMENTS_TREE_TEST_IDS.root);
+    const pollRoot = getByTestId(view.element, POLL_TEST_IDS.root);
+    const pollTitle = getByTestId(view.element, POLL_TEST_IDS.title);
+    const pollTotalVotes = getByTestId(view.element, POLL_TEST_IDS.totalVotes);
+    const pollBars = getAllByTestId(view.element, POLL_TEST_IDS.optionBar);
+
+    expect(view.element.dataset.postType).toBe('poll');
+    expect(title?.hidden).toBe(true);
+    expect(metadata?.hidden).toBe(true);
+    expect(urlSection?.hidden).toBe(true);
+    expect(textSection?.hidden).toBe(true);
+    expect(commentsRoot?.hidden).toBe(true);
+    expect(pollRoot?.hidden).toBe(false);
+    expect(pollTitle?.textContent).toBe('Best JavaScript runtime?');
+    expect(pollTotalVotes?.textContent).toBe('20 votes');
+    expect(pollBars).toHaveLength(3);
+    expect(pollBars[0]?.style.width).toBe('60%');
+    expect(pollBars[1]?.style.width).toBe('15%');
+    expect(pollBars[2]?.style.width).toBe('25%');
+
+    view.destroy();
+  });
+
+  it('clears previously rendered poll content when a later story success state renders', () => {
+    // Poll subview content should not linger once the detail workflow switches back to a story.
+    const view = createPostDetailView();
+    const pollState = createSuccessPostDetailState({
+      comments: [],
+      viewModel: {
+        id: 70,
+        type: 'poll',
+        title: 'Best JavaScript runtime?',
+        author: 'dang',
+        time: null,
+        text: '<p>Choose one</p>',
+        hasText: true,
+        totalVotes: 20,
+        optionCount: 2,
+        leadingScore: 12,
+        hasOptions: true,
+        options: [
+          {
+            id: 701,
+            position: 1,
+            text: 'Node.js',
+            hasText: true,
+            score: 12,
+            voteRatio: 0.6,
+            barWidthPercent: 60,
+          },
+          {
+            id: 702,
+            position: 2,
+            text: 'Deno',
+            hasText: true,
+            score: 8,
+            voteRatio: 0.4,
+            barWidthPercent: 40,
+          },
+        ],
+      },
+    });
+    const storyState = createSuccessPostDetailState({
+      comments: createNestedComments(),
+      viewModel: {
+        id: 71,
+        type: 'story',
+        title: 'Story after poll',
+        author: 'alice',
+        time: null,
+        score: 9,
+        url: null,
+        hasUrl: false,
+        text: '<p>Story body</p>',
+        hasText: true,
+      },
+    });
+
+    view.render(pollState);
+    view.render(storyState);
+
+    const title = getByTestId(view.element, POST_DETAIL_TEST_IDS.title);
+    const metadata = getByTestId(view.element, POST_DETAIL_TEST_IDS.metadata);
+    const commentsRoot = getByTestId(view.element, COMMENTS_TREE_TEST_IDS.root);
+    const pollRoot = getByTestId(view.element, POLL_TEST_IDS.root);
+
+    expect(view.element.dataset.postType).toBe('story');
+    expect(title?.hidden).toBe(false);
+    expect(title?.textContent).toBe('Story after poll');
+    expect(metadata?.hidden).toBe(false);
+    expect(metadata?.textContent).toBe('alice • 9 points');
+    expect(commentsRoot?.hidden).toBe(false);
+    expect(pollRoot?.hidden).toBe(true);
 
     view.destroy();
   });

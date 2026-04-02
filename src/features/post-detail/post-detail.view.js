@@ -10,6 +10,7 @@ import './post-detail.css';
 import { clearElement, createElement, setText } from '../../shared/dom-helpers.js';
 import { formatRelativeTime } from '../../shared/time-format.js';
 import { createCommentsTreeView } from '../comments/comments-tree.view.js';
+import { createPollView, POLL_TEST_IDS } from '../polls/poll.view.js';
 import { POST_DETAIL_RENDER_STATES } from './post-detail.render-state.js';
 
 /**
@@ -203,12 +204,14 @@ export const createPostDetailView = ({ onBack } = {}) => {
 
   // The comments subview is created once so state transitions can reuse one mounted feature boundary.
   const commentsView = createCommentsTreeView();
+  // The poll subview is created once so poll route changes can reuse one mounted feature boundary.
+  const pollView = createPollView();
 
   // Static assembly happens once so later renders only update text and visibility instead of rebuilding nodes.
   urlSection.append(urlLink);
   textSection.append(textBody);
   header.append(backButton, title, status, metadata);
-  element.append(header, urlSection, textSection, commentsView.element);
+  element.append(header, urlSection, textSection, pollView.element, commentsView.element);
   element.addEventListener('click', handleRootClick);
 
   // The initial skeleton hides optional content until a success state provides real values.
@@ -217,12 +220,16 @@ export const createPostDetailView = ({ onBack } = {}) => {
 
   // Small reset logic keeps each render branch focused on the fields that actually differ.
   const resetContent = () => {
+    element.setAttribute('aria-labelledby', POST_DETAIL_TEST_IDS.title);
     element.removeAttribute('data-post-type');
     setText(metadata, '');
     setText(urlLink, '');
     urlLink.setAttribute('href', '#');
     clearElement(textBody);
     commentsView.hide();
+    pollView.hide();
+    setVisibility(title, true);
+    setVisibility(metadata, true);
     setVisibility(urlSection, false);
     setVisibility(textSection, false);
   };
@@ -287,6 +294,14 @@ export const createPostDetailView = ({ onBack } = {}) => {
     renderOptionalText(viewModel);
   };
 
+  // Poll posts hand off to the dedicated poll feature so vote bars and option text stay encapsulated there.
+  const renderPollContent = (viewModel) => {
+    element.setAttribute('aria-labelledby', POLL_TEST_IDS.title);
+    setVisibility(title, false);
+    setVisibility(metadata, false);
+    pollView.render(viewModel);
+  };
+
   // Success fills the existing skeleton in place so the final UI can stay predictable for tests and CSS.
   const renderSuccess = (data) => {
     const viewModel = data?.viewModel;
@@ -310,6 +325,11 @@ export const createPostDetailView = ({ onBack } = {}) => {
 
     if (viewModel.type === 'job') {
       renderJobContent(viewModel);
+      return;
+    }
+
+    if (viewModel.type === 'poll') {
+      renderPollContent(viewModel);
       return;
     }
 
@@ -338,6 +358,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
     destroy() {
       element.removeEventListener('click', handleRootClick);
       commentsView.destroy();
+      pollView.destroy();
     },
   };
 };
