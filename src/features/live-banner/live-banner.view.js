@@ -6,7 +6,7 @@
 
 import { createElement, setText } from '../../shared/dom-helpers.js';
 
-// Stable test IDs define the public DOM contract for TC-5 unit tests and later integration coverage.
+// Stable test IDs define the public DOM contract for unit tests and later integration coverage.
 export const LIVE_BANNER_TEST_IDS = Object.freeze({
   root: 'live-banner',
   message: 'live-banner-message',

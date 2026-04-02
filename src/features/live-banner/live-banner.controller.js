@@ -1,0 +1,202 @@
+/*
+ * Purpose: Coordinate live-update polling signals with the live-banner view without owning DOM creation.
+ * Public API: createLiveBannerController({ pollUpdates, view, onRefresh?, pollIntervalMs? }) -> { mount(), refresh(), unmount() }.
+ * Constraints: This module subscribes to the live-update polling contract, renders simple banner state, and keeps timer cleanup local to the controller.
+ */
+
+import { MIN_POLL_INTERVAL_MS } from '../../core/use-cases/poll-updates.js';
+
+/**
+ * @template T
+ * @typedef {{ ok: true, data: T } | { ok: false, error: string }} Result
+ */
+
+/**
+ * @typedef {Object} PollUpdatesPayload
+ * @property {readonly number[]} newIds
+ * @property {readonly number[]} currentIds
+ * @property {readonly number[]} previousIds
+ * @property {number} polledAtMs
+ * @property {boolean} isFirstPoll
+ */
+
+/**
+ * @typedef {Object} PollUpdatesContract
+ * @property {() => Promise<Result<PollUpdatesPayload>>} poll
+ * @property {(callback: (payload: PollUpdatesPayload) => void) => () => void} subscribe
+ */
+
+/**
+ * @typedef {Object} LiveBannerViewContract
+ * @property {(state: { isVisible: boolean, updateCount: number }) => void} render
+ */
+
+/**
+ * @typedef {Object} LiveBannerControllerDependencies
+ * @property {PollUpdatesContract} pollUpdates
+ * @property {LiveBannerViewContract} view
+ * @property {(() => Promise<Result<unknown> | void>)=} onRefresh
+ * @property {number=} pollIntervalMs
+ */
+
+const ok = (data) => ({ ok: true, data });
+const err = (error) => ({ ok: false, error });
+
+// Hidden state is shared so every reset path renders the same stable contract.
+const HIDDEN_BANNER_STATE = Object.freeze({
+  isVisible: false,
+  updateCount: 0,
+});
+
+// Positive integer counts are the only values that should surface a visible banner.
+const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
+
+// Result success checks stay local so refresh can support both explicit Results and void callbacks.
+const isOkResult = (value) =>
+  value !== null && typeof value === 'object' && 'ok' in value && value.ok === true;
+
+// Unexpected thrown values are normalized so refresh callers always receive a Result on failure.
+const toErrorMessage = (value) => {
+  if (value instanceof Error && value.message.length > 0) {
+    return value.message;
+  }
+
+  if (typeof value === 'string' && value.length > 0) {
+    return value;
+  }
+
+  return 'Unknown error.';
+};
+
+// Visible-state creation stays centralized so count-driven rendering never duplicates shape logic.
+const createVisibleBannerState = (updateCount) =>
+  Object.freeze({
+    isVisible: true,
+    updateCount,
+  });
+
+/**
+ * @param {LiveBannerControllerDependencies} dependencies
+ * @returns {{ mount(): void, refresh(): Promise<Result<void>>, unmount(): void }}
+ */
+export const createLiveBannerController = ({
+  pollUpdates,
+  view,
+  onRefresh = async () => ok(undefined),
+  pollIntervalMs = MIN_POLL_INTERVAL_MS,
+} = {}) => {
+  // Mount tracking keeps repeated mount calls from creating duplicate subscriptions or timers.
+  let isMounted = false;
+  // The unsubscribe handle is stored so unmount can detach from the live-update stream cleanly.
+  let unsubscribe = null;
+  // The interval identifier is stored so timer cleanup stays deterministic on unmount.
+  let pollTimerId = null;
+
+  // Rendering stays behind one helper so every state transition shares the same defensive gate.
+  const render = (state) => {
+    if (typeof view?.render !== 'function') {
+      return;
+    }
+
+    view.render(state);
+  };
+
+  // Signal payload translation keeps update-diff semantics out of the view layer.
+  const handlePollUpdates = (payload) => {
+    // First polls seed baseline history and should never surface historical updates in the banner.
+    if (payload?.isFirstPoll === true) {
+      render(HIDDEN_BANNER_STATE);
+      return;
+    }
+
+    // Only positive diff counts represent actionable fresh updates for the user.
+    const updateCount = Array.isArray(payload?.newIds) ? payload.newIds.length : 0;
+
+    if (!isPositiveInteger(updateCount)) {
+      render(HIDDEN_BANNER_STATE);
+      return;
+    }
+
+    // The view receives only the minimal visible/hidden contract, not the raw update payload.
+    render(createVisibleBannerState(updateCount));
+  };
+  
+  const runPollTick = () => {
+    if (typeof pollUpdates?.poll !== 'function') {
+      return;
+    }
+
+    try {
+      const pollPromise = pollUpdates.poll();
+
+      // Rejected poll promises are swallowed here because the banner should not crash the app shell.
+      if (pollPromise && typeof pollPromise.catch === 'function') {
+        void pollPromise.catch(() => {});
+      }
+    } catch {
+      // Synchronous poll failures are ignored because retry happens on the next interval tick.
+    }
+  };
+
+  return Object.freeze({
+    // Mount renders the initial hidden state, subscribes to update notifications, and starts periodic polling.
+    mount() {
+      if (isMounted) {
+        return;
+      }
+
+      isMounted = true;
+      render(HIDDEN_BANNER_STATE);
+
+      if (typeof pollUpdates?.subscribe === 'function') {
+        unsubscribe = pollUpdates.subscribe(handlePollUpdates);
+      }
+
+      // The controller never schedules faster than the shared minimum polling interval.
+      const normalizedIntervalMs = Math.max(pollIntervalMs, MIN_POLL_INTERVAL_MS);
+
+      if (isPositiveInteger(normalizedIntervalMs)) {
+        pollTimerId = setInterval(runPollTick, normalizedIntervalMs);
+      }
+    },
+
+    // Refresh delegates actual feed reload logic upward and clears the banner only after success.
+    async refresh() {
+      if (typeof onRefresh !== 'function') {
+        return err('Live banner controller requires an onRefresh callback.');
+      }
+
+      try {
+        const refreshResult = await onRefresh();
+
+        // Void refresh callbacks are treated as success so shell integrations can stay lightweight.
+        if (refreshResult === undefined || isOkResult(refreshResult)) {
+          render(HIDDEN_BANNER_STATE);
+          return ok(undefined);
+        }
+
+        // Failed Results are passed through unchanged so callers can decide how to surface them.
+        return refreshResult;
+      } catch (unexpectedError) {
+        return err(`Live banner refresh failed: ${toErrorMessage(unexpectedError)}`);
+      }
+    },
+
+    // Unmount detaches all external resources but intentionally avoids an extra render side effect.
+    unmount() {
+      if (!isMounted) {
+        return;
+      }
+
+      isMounted = false;
+
+      if (pollTimerId !== null) {
+        clearInterval(pollTimerId);
+        pollTimerId = null;
+      }
+
+      unsubscribe?.();
+      unsubscribe = null;
+    },
+  });
+};
