@@ -44,6 +44,83 @@ body {
 /* The app root fills the viewport so routed content can replace the boot screen without layout jumps. */
 #app {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The app header contains branding and navigation, fixed to top on desktop and sticky on mobile. */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* The site brand anchors the left edge with the logo/title and routes home on click. */
+.app-header__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  text-decoration: none;
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  transition: color 0.2s ease;
+}
+
+.app-header__brand:hover {
+  color: var(--color-accent);
+}
+
+/* Navigation links stay compact and are hidden on very small screens to preserve space. */
+.app-header__nav {
+  display: flex;
+  gap: var(--space-lg);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-header__nav-link {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.app-header__nav-link:hover {
+  color: var(--color-text-strong);
+}
+
+.app-header__nav-link.active {
+  color: var(--color-accent);
+  border-bottom: 2px solid var(--color-accent);
+  padding-bottom: 2px;
+}
+
+/* The main content area grows to fill available space, pushing footer down on short content. */
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* Feature containers are replaced by router, staying predictable across feed/detail swaps. */
+.app-feature {
+  flex: 1;
+  width: 100%;
 }
 
 /* The boot screen uses grid layout to keep the startup copy centered and responsive. */
@@ -119,4 +196,52 @@ body {
   color: var(--color-text-strong);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(10px);
+}
+
+/* Tablet breakpoint: 768px - Adjust header and nav spacing. */
+@media (max-width: 768px) {
+  .app-header {
+    gap: var(--space-md);
+    padding: var(--space-md);
+  }
+
+  .app-header__brand {
+    font-size: 1.1rem;
+  }
+
+  .app-header__nav {
+    gap: var(--space-md);
+  }
+
+  .app-header__nav-link {
+    font-size: 0.85rem;
+  }
+}
+
+/* Mobile breakpoint: 375px - Stack vertically and hide nav labels. */
+@media (max-width: 640px) {
+  .app-header {
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+    align-items: flex-start;
+  }
+
+  .app-header__brand {
+    font-size: 1rem;
+  }
+
+  .app-header__nav {
+    width: 100%;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+  }
+
+  .app-header__nav-link {
+    font-size: 0.8rem;
+    padding: var(--space-xs);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--color-border);
+  }
 }

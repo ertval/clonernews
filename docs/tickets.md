@@ -37,8 +37,8 @@ This file strictly tracks the execution of the implementation plan and handles t
 - [x] **TC-1:** Cache Adapter | Blocked by: T0-2
 - [x] **TC-2:** Throttle Utility | Blocked by: None
 - [x] **TC-3:** Post Detail View — Story & Job | Blocked by: T0-3, TB-1
-- [ ] **TC-4:** Comments Tree (Nested/Recursive) | Blocked by: T0-3, TC-3
-- [ ] **TC-5:** Live-Data Notification Banner | Blocked by: T0-3, TC-1, TC-2
+- [x] **TC-4:** Comments Tree (Nested/Recursive) | Blocked by: T0-3, TC-3
+- [x] **TC-5:** Live-Data Notification Banner | Blocked by: T0-3, TC-1, TC-2
 - [ ] **TC-6:** Poll View (Pollopts) | Blocked by: T0-3, TC-3
 
 ---
