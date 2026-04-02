@@ -6,6 +6,7 @@
 
 import DOMPurify from 'dompurify';
 
+import './poll.css';
 import { clearElement, createElement, setText } from '../../shared/dom-helpers.js';
 import { formatRelativeTime } from '../../shared/time-format.js';
 
