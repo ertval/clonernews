@@ -1,0 +1,200 @@
+/*
+ * Feed view styles using BEM naming.
+ * Includes tab navigation, story cards, skeleton loaders, and error states.
+ */
+
+.feed__tabs {
+  display: flex;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.feed__tab-button {
+  padding: var(--space-sm) var(--space-md);
+  background: transparent;
+  border: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-radius: 4px;
+}
+
+.feed__tab-button:hover {
+  background: rgba(255, 180, 92, 0.1);
+  color: var(--color-text-strong);
+}
+
+.feed__tab-button[data-feed-type="top"]:hover,
+.feed__tab-button[data-feed-type="new"]:hover,
+.feed__tab-button[data-feed-type="job"]:hover {
+  border-bottom-color: var(--color-accent);
+}
+
+.feed__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-md);
+}
+
+/* Story card styling */
+.feed-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  transition: box-shadow 0.2s ease;
+  cursor: pointer;
+}
+
+.feed-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.feed-card__title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-strong);
+  word-break: break-word;
+}
+
+.feed-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.feed-card__score,
+.feed-card__author,
+.feed-card__time,
+.feed-card__comments {
+  display: inline-flex;
+  align-items: center;
+}
+
+.feed-card__score::before {
+  content: "⬆ ";
+  margin-right: 4px;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.feed-card__author::before {
+  content: "👤 ";
+  margin-right: 4px;
+}
+
+.feed-card__time::before {
+  content: "🕐 ";
+  margin-right: 4px;
+}
+
+.feed-card__comments::before {
+  content: "💬 ";
+  margin-right: 4px;
+}
+
+/* Skeleton loading state */
+.feed-card--skeleton {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.feed-card--skeleton .feed-card__title {
+  height: 1.4rem;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  color: transparent;
+}
+
+.feed-card--skeleton .feed-card__meta {
+  gap: var(--space-md);
+}
+
+.feed-card--skeleton .feed-card__score,
+.feed-card--skeleton .feed-card__author,
+.feed-card--skeleton .feed-card__time,
+.feed-card--skeleton .feed-card__comments {
+  height: 0.85rem;
+  width: 80px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  color: transparent;
+}
+
+/* Error state */
+.feed__error {
+  padding: var(--space-lg);
+  background: rgba(220, 53, 69, 0.08);
+  border: 1px solid rgba(220, 53, 69, 0.3);
+  border-radius: 6px;
+  color: #dc3545;
+  text-align: center;
+}
+
+.feed__error p {
+  margin: var(--space-sm) 0;
+}
+
+.feed__error-hint {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+/* Sentinel element for infinite scroll (hidden, below feed list) */
+.feed__sentinel {
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Responsive layout */
+@media (max-width: 640px) {
+  .feed__tabs {
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    overflow-x: auto;
+  }
+
+  .feed__tab-button {
+    padding: var(--space-xs) var(--space-sm);
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .feed__list {
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+  }
+
+  .feed-card {
+    padding: var(--space-sm);
+  }
+
+  .feed-card__meta {
+    flex-direction: column;
+    gap: 4px;
+  }
+}

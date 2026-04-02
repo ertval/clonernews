@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+
+// Live-banner view tests define the standalone DOM contract before app-shell wiring exists.
+// Public API under test: createLiveBannerView and LIVE_BANNER_TEST_IDS from the feature view module.
+// Constraints: tests stay within jsdom, use stable data-testid hooks, and avoid controller or polling integration.
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  createLiveBannerView,
+  LIVE_BANNER_TEST_IDS,
+} from '../../../src/features/live-banner/live-banner.view.js';
+
+// Data-testid lookup includes the root node itself so wrapper-level assertions stay direct.
+const getByTestId = (root, testId) =>
+  root?.matches?.(`[data-testid="${testId}"]`)
+    ? root
+    : root?.querySelector(`[data-testid="${testId}"]`);
+
+describe('live-banner view', () => {
+  it('renders an initially hidden polite status region', () => {
+    // The banner starts hidden so the shell can mount it eagerly without announcing stale updates.
+    const view = createLiveBannerView();
+
+    const root = getByTestId(view.element, LIVE_BANNER_TEST_IDS.root);
+    const message = getByTestId(view.element, LIVE_BANNER_TEST_IDS.message);
+    const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
+
+    expect(root?.hidden).toBe(true);
+    expect(root?.getAttribute('role')).toBe('status');
+    expect(root?.getAttribute('aria-live')).toBe('polite');
+    expect(message?.textContent).toBe('');
+    expect(refreshButton?.hidden).toBe(true);
+
+    view.destroy();
+  });
+
+  it('renders the update count and exposes the refresh action when visible', () => {
+    // Visible state must communicate the count clearly and expose the explicit refresh affordance.
+    const view = createLiveBannerView();
+
+    view.render({
+      isVisible: true,
+      updateCount: 3,
+    });
+
+    const root = getByTestId(view.element, LIVE_BANNER_TEST_IDS.root);
+    const message = getByTestId(view.element, LIVE_BANNER_TEST_IDS.message);
+    const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
+
+    expect(root?.hidden).toBe(false);
+    expect(message?.textContent).toContain('Newest information: 3 updates available');
+    expect(refreshButton?.hidden).toBe(false);
+    expect(refreshButton?.textContent).toBe('Refresh');
+
+    view.destroy();
+  });
+
+  it('calls onRefresh when the refresh control is clicked', () => {
+    // Refresh remains an injected callback so the view stays decoupled from feed and app-shell logic.
+    const onRefresh = vi.fn();
+    const view = createLiveBannerView({ onRefresh });
+
+    view.render({
+      isVisible: true,
+      updateCount: 2,
+    });
+
+    const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
+
+    refreshButton?.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+      }),
+    );
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    view.destroy();
+  });
+
+  it('rehides and clears stale banner content when rerendered as hidden', () => {
+    // Hidden rerenders must clear prior text so old update counts are never re-announced accidentally.
+    const view = createLiveBannerView();
+
+    view.render({
+      isVisible: true,
+      updateCount: 4,
+    });
+    view.render({
+      isVisible: false,
+      updateCount: 0,
+    });
+
+    const root = getByTestId(view.element, LIVE_BANNER_TEST_IDS.root);
+    const message = getByTestId(view.element, LIVE_BANNER_TEST_IDS.message);
+    const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
+
+    expect(root?.hidden).toBe(true);
+    expect(message?.textContent).toBe('');
+    expect(refreshButton?.hidden).toBe(true);
+
+    view.destroy();
+  });
+});

@@ -3,12 +3,15 @@
 ## Required checks
 
 - [x] I read AGENTS.md and the agentic workflow guide.
+- [x] I ran npm run ci:quality locally.
+- [x] I ran npm run ci:policy against a PR body file in docs/pr-messages/.
 - [x] I ran the applicable local checks for this change.
 - [x] I listed the audit IDs affected by this change.
 - [x] I checked security sinks and trust boundaries.
 - [x] I checked architecture boundaries.
 - [x] I checked dependency and lockfile impact.
 - [x] I requested human review.
+- [x] I stored this PR body under docs/pr-messages/.
 
 ## Layer boundary confirmation
 
@@ -32,9 +35,10 @@
 - The logic directly implements the plan acceptance requirement for newest-to-oldest post ordering.
 
 ## Tests
+- `npm run ci:quality` passed.
 - `npm run check` passed.
 - `npm test` passed.
-- `npm test -- tests/unit/core/list-items.test.js` passed.
+- `npm run ci:policy -- --file docs/pr-messages/TA-2.md` was rerun after this update.
 - TA-2 acceptance evidence: tests assert default 20-item slices, page-boundary slices, newest-first ordering, and max in-flight concurrency of 6.
 
 ## Audit questions affected
