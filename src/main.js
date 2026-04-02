@@ -1,7 +1,16 @@
+/*
+ * Purpose: Wire the routed shell together with feed, detail, and live-banner feature controllers.
+ * Public API: createApp({ ...dependencies }) -> { start(), stop() }.
+ * Constraints: route composition stays in the shell, DOM creation stays in shared helpers and feature views, and cleanup must be deterministic.
+ */
+
 import './app.css';
 
 import { createGetItemUseCase } from './core/use-cases/get-item.js';
+import { createListItemsUseCase } from './core/use-cases/list-items.js';
 import { createPollUpdatesUseCase } from './core/use-cases/poll-updates.js';
+import { createFeedController } from './features/feed/feed.controller.js';
+import { createFeedView } from './features/feed/feed.view.js';
 import { createLiveBannerController } from './features/live-banner/live-banner.controller.js';
 import { createLiveBannerView } from './features/live-banner/live-banner.view.js';
 import { createPostDetailController } from './features/post-detail/post-detail.controller.js';
@@ -12,6 +21,8 @@ import {
 import { createPostDetailView } from './features/post-detail/post-detail.view.js';
 import { createHnApiAdapter } from './infra/hn-api-adapter.js';
 import {
+  appendChildren,
+  createElement,
   getElementById,
   isHtmlElement,
   replaceElementChildren,
@@ -19,27 +30,18 @@ import {
 } from './shared/dom-helpers.js';
 import { createHashRouter } from './shared/router.js';
 
-// The app title resets on feed transitions so placeholder and detail routes share one stable baseline.
+// The app title resets on route changes so both feed and detail screens share one stable baseline.
 const APP_TITLE = 'clonernews';
 
-// Production defaults for controllers and use-cases.
-const createDefaultHnApiAdapter = () => createHnApiAdapter();
-
-const createDefaultListItemsUseCase = () =>
-  createListItemsUseCase({
-    api: createDefaultHnApiAdapter(),
-  });
-
+// The feed controller keeps Track B isolated while still letting the shell supply concrete contracts.
 const createDefaultFeedController = () =>
   createFeedController({
-    listItems: createDefaultListItemsUseCase(),
+    listItems: createListItemsUseCase({
+      api: createHnApiAdapter(),
+    }),
   });
 
-const createDefaultGetItemUseCase = () =>
-  createGetItemUseCase({
-    api: createDefaultHnApiAdapter(),
-  });
-
+// The post-detail use case stays behind a tiny adapter factory so the shell never owns transport details.
 const createDefaultPostDetailController = () =>
   createPostDetailController({
     getItem: createGetItemUseCase({
@@ -47,7 +49,7 @@ const createDefaultPostDetailController = () =>
     }),
   });
 
-// Live polling stays behind a core use-case so shell code consumes only explicit Result-driven contracts.
+// Live polling stays behind a core use case so the banner only consumes a Result-driven contract.
 const createDefaultPollUpdates = () =>
   createPollUpdatesUseCase({
     api: createHnApiAdapter(),
@@ -70,7 +72,7 @@ const ok = (data) => ({ ok: true, data });
  * @returns {{ start(): void, stop(): void }}
  */
 export const createApp = ({
-  featureContainer = getElementById('app').querySelector('.app-feature'),
+  featureContainer = getElementById('app')?.querySelector('.app-feature'),
   router = createHashRouter(),
   feedController = createDefaultFeedController(),
   createFeedViewImpl = createFeedView,
@@ -80,7 +82,7 @@ export const createApp = ({
   createLiveBannerViewImpl = createLiveBannerView,
   createLiveBannerControllerImpl = createLiveBannerController,
 } = {}) => {
-  // Missing feature container prevents routing logic from crashing; graceful degradation for tests.
+  // Missing feature containers are tolerated so tests and partial shells can import the module safely.
   if (!isHtmlElement(featureContainer)) {
     return {
       start() {},
@@ -89,75 +91,85 @@ export const createApp = ({
   }
 
   let currentView = null;
-  let currentLiveBannerView = null;
-  let currentLiveBannerController = null;
   let unsubscribeRoute = null;
   let activeRouteToken = 0;
 
-  // The refresh callback currently only acknowledges updates because feed-data hydration stays owned by Track B.
-  const refreshFeed = async () => ok(undefined);
-
-  // Banner teardown is centralized so route transitions never leak timers or button listeners.
-  const clearLiveBanner = () => {
-    currentLiveBannerController?.unmount?.();
-    currentLiveBannerController = null;
-    currentLiveBannerView?.destroy?.();
-    currentLiveBannerView = null;
-  };
-
-  // Active feature views own listeners, so they are destroyed before route content is replaced.
-  const clearCurrentView = () => {
-    clearLiveBanner();
+  // Route teardown stays centralized so feed, detail, and banner cleanup always happen together.
+  const clearCurrentRoute = () => {
     currentView?.destroy?.();
+    currentView?.unmount?.();
     currentView = null;
+    replaceElementChildren(featureContainer);
   };
 
-  // Banner wiring stays scoped to feed rendering so detail routes do not keep polling in the background.
-  const createFeedBanner = () => {
-    let bannerControllerRef = null;
+  // Feed rendering composes the banner above the feed content without forcing either feature to know about the other.
+  const renderFeedRoute = () => {
+    activeRouteToken += 1;
+    clearCurrentRoute();
+    setDocumentTitle(APP_TITLE);
 
-    const bannerView = createLiveBannerViewImpl({
-      onRefresh: () => {
-        void bannerControllerRef?.refresh();
+    const feedRouteElement = createElement('section', {
+      className: 'app-route app-route--feed',
+      attributes: {
+        'data-testid': 'app-feed-route',
       },
     });
 
-    bannerControllerRef = createLiveBannerControllerImpl({
-      pollUpdates,
-      view: bannerView,
-      onRefresh: refreshFeed,
+    const bannerContainer = createElement('div', {
+      className: 'app-route__banner',
+      attributes: {
+        'data-testid': 'app-feed-banner',
+      },
     });
 
-    return {
+    const feedContainer = createElement('div', {
+      className: 'app-route__feed',
+      attributes: {
+        'data-testid': 'app-feed-content',
+      },
+    });
+
+    appendChildren(feedRouteElement, [bannerContainer, feedContainer]);
+    replaceElementChildren(featureContainer, feedRouteElement);
+
+    let bannerController = null;
+
+    // The banner button simply reuses the controller refresh contract so the view stays decoupled from shell logic.
+    const bannerView = createLiveBannerViewImpl({
+      onRefresh: () => {
+        void bannerController?.refresh();
+      },
+    });
+
+    bannerController = createLiveBannerControllerImpl({
+      pollUpdates,
       view: bannerView,
-      controller: bannerControllerRef,
+      onRefresh: async () => ok(undefined),
+    });
+
+    const feedView = createFeedViewImpl({
+      container: feedContainer,
+      controller: feedController,
+    });
+
+    currentView = {
+      destroy() {
+        bannerController?.unmount?.();
+        bannerView.destroy?.();
+        feedView.unmount?.();
+      },
     };
+
+    bannerContainer.append(bannerView.element);
+    bannerController.mount();
+    feedView.mount();
   };
 
-  // Feed rendering is intentionally tiny because Track B still owns the final feed shell and state restoration.
-  const renderFeedRoute = () => {
-    activeRouteToken += 1;
-    clearCurrentView();
-    setDocumentTitle(APP_TITLE);
-
-    const feedBanner = createFeedBanner();
-    currentLiveBannerView = feedBanner.view;
-    currentLiveBannerController = feedBanner.controller;
-
-    replaceElementChildren(root, feedBanner.view.element);
-
-    if (feedPlaceholderTemplate !== null) {
-      root.append(cloneDomNode(feedPlaceholderTemplate));
-    }
-
-    feedBanner.controller.mount();
-  };
-
-  // Item rendering mounts the feature skeleton immediately, then hydrates it once the controller resolves.
+  // Item rendering mounts the detail skeleton immediately, then hydrates it once the controller resolves.
   const renderItemRoute = async (itemId) => {
     const routeToken = activeRouteToken + 1;
     activeRouteToken = routeToken;
-    clearCurrentView();
+    clearCurrentRoute();
 
     const view = createPostDetailViewImpl({
       onBack: () => {
@@ -205,13 +217,13 @@ export const createApp = ({
       });
       handleRoute(initialRoute);
     },
-    // Stop removes route listeners and active view listeners so tests and future hot reloads clean up safely.
+    // Stop removes route listeners and active feature views so repeated test runs clean up safely.
     stop() {
       activeRouteToken += 1;
       unsubscribeRoute?.();
       unsubscribeRoute = null;
       router.stop();
-      clearCurrentView();
+      clearCurrentRoute();
     },
   };
 };
