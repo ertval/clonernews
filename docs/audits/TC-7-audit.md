@@ -60,7 +60,7 @@ From docs/requirements.md and docs/audit.md:
 
 ## 7. CI Gate Status
 - `ci:quality`: passes (check, guards, unit tests, e2e, build).
-- `ci:policy`: currently blocked by ticket metadata validation (`TC-7` is not recognized in docs/tickets.md), independent of runtime test quality.
+- `ci:policy`: passes.
 
 ## 8. Findings Summary
 - No hard test failures remain in the current e2e audit suite after fixes.
