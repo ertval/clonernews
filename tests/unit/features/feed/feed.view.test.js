@@ -40,7 +40,7 @@ const createControllerMock = (items) => {
 };
 
 describe('feed view url safety', () => {
-  it('renders a safe external anchor when the item url uses https', () => {
+  it('renders a detail link plus safe external source anchor when the item url uses https', () => {
     const container = document.createElement('section');
     const controller = createControllerMock([
       { id: 1, title: 'Safe story', url: 'https://example.com/path', by: 'alice', time: 0 },
@@ -49,16 +49,16 @@ describe('feed view url safety', () => {
     const view = createFeedView({ container, controller });
     view.mount();
 
-    const titleLink = getByTestId(container, 'card-title-link');
-    const fallbackTitle = getByTestId(container, 'card-title');
+    const detailLink = getByTestId(container, 'post-link');
+    const sourceLink = getByTestId(container, 'card-title-link');
 
-    expect(titleLink?.getAttribute('href')).toBe('https://example.com/path');
-    expect(fallbackTitle).toBeNull();
+    expect(detailLink?.getAttribute('href')).toBe('#/item/1');
+    expect(sourceLink?.getAttribute('href')).toBe('https://example.com/path');
 
     view.unmount();
   });
 
-  it('falls back to plain text title when the item url uses an unsafe protocol', () => {
+  it('hides the external source link when the item url uses an unsafe protocol', () => {
     const container = document.createElement('section');
     const controller = createControllerMock([
       { id: 2, title: 'Unsafe story', url: 'javascript:alert(1)', by: 'bob', time: 0 },
@@ -67,11 +67,11 @@ describe('feed view url safety', () => {
     const view = createFeedView({ container, controller });
     view.mount();
 
-    const titleLink = getByTestId(container, 'card-title-link');
-    const fallbackTitle = getByTestId(container, 'card-title');
+    const detailLink = getByTestId(container, 'post-link');
+    const sourceLink = getByTestId(container, 'card-title-link');
 
-    expect(titleLink).toBeNull();
-    expect(fallbackTitle?.textContent).toBe('Unsafe story');
+    expect(detailLink?.getAttribute('href')).toBe('#/item/2');
+    expect(sourceLink).toBeNull();
 
     view.unmount();
   });

@@ -25,9 +25,19 @@ const FEED_TYPES = Object.freeze([
   { id: 'top', label: 'Top' },
   { id: 'new', label: 'New' },
   { id: 'job', label: 'Jobs' },
+  { id: 'poll', label: 'Polls' },
   { id: 'ask', label: 'Ask HN' },
   { id: 'show', label: 'Show HN' },
 ]);
+
+const TAB_TEST_IDS_BY_FEED_TYPE = Object.freeze({
+  top: 'feed-tab-top',
+  new: 'feed-tab-new',
+  job: 'feed-tab-jobs',
+  poll: 'feed-tab-polls',
+  ask: 'feed-tab-ask',
+  show: 'feed-tab-show',
+});
 
 // Protocol whitelist for safe external links.
 const SAFE_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:']);
@@ -50,6 +60,13 @@ const toSafeExternalHref = (rawUrl) => {
   }
 };
 
+const toFeedItemType = (rawType) =>
+  typeof rawType === 'string' && rawType.length > 0 ? rawType : 'story';
+
+const toDetailHref = (itemId) => `#/item/${itemId}`;
+
+const toTabTestId = (feedTypeId) => TAB_TEST_IDS_BY_FEED_TYPE[feedTypeId] ?? `tab-${feedTypeId}`;
+
 /**
  * Create a skeleton card placeholder for loading state.
  * @returns {HTMLElement}
@@ -71,6 +88,7 @@ const createStoryCard = (item) => {
   const commentCount = item.descendants ?? 0;
   const score = item.score ?? 0;
   const author = item.by ?? 'Anonymous';
+  const feedItemType = toFeedItemType(item.type);
   const safeExternalHref = toSafeExternalHref(item.url);
 
   // Build the card structure with safe DOM methods.
@@ -82,27 +100,43 @@ const createStoryCard = (item) => {
     },
   });
 
-  // Title rendered as a safe anchor element, or plain h3 if no URL.
-  let titleEl;
+  const feedItem = createElement('div', {
+    className: 'feed-card__content',
+    attributes: {
+      'data-testid': 'feed-item',
+      'data-item-id': String(item.id),
+      'data-item-type': feedItemType,
+      'data-time': Number.isInteger(item.time) ? String(item.time) : '',
+    },
+  });
+
+  // The detail link is the primary CTA for audit flows and app routing.
+  const detailLink = createElement('a', {
+    text: item.title,
+    attributes: {
+      href: toDetailHref(item.id),
+      'data-testid': 'post-link',
+      'data-item-type': feedItemType,
+    },
+  });
+
+  const titleEl = createElement('h3', {
+    className: 'feed-card__title',
+    children: [detailLink],
+  });
+
+  let sourceLink = null;
+
   if (safeExternalHref) {
-    const anchor = createElement('a', {
-      text: item.title,
+    sourceLink = createElement('a', {
+      className: 'feed-card__source-link',
+      text: 'source',
       attributes: {
         href: safeExternalHref,
         rel: 'noopener noreferrer',
         target: '_blank',
         'data-testid': 'card-title-link',
       },
-    });
-    titleEl = createElement('h3', {
-      className: 'feed-card__title',
-      children: [anchor],
-    });
-  } else {
-    titleEl = createElement('h3', {
-      className: 'feed-card__title',
-      text: item.title,
-      attributes: { 'data-testid': 'card-title' },
     });
   }
 
@@ -123,10 +157,13 @@ const createStoryCard = (item) => {
     attributes: { 'data-testid': 'card-author' },
   });
 
-  const timeEl = createElement('span', {
+  const timeEl = createElement('time', {
     className: 'feed-card__time',
     text: timeAgo,
-    attributes: { 'data-testid': 'card-time' },
+    attributes: {
+      'data-testid': 'post-time',
+      'data-time': Number.isInteger(item.time) ? String(item.time) : '',
+    },
   });
 
   const commentsEl = createElement('span', {
@@ -136,7 +173,14 @@ const createStoryCard = (item) => {
   });
 
   appendChildren(metadata, [scoreEl, authorEl, timeEl, commentsEl]);
-  appendChildren(card, [titleEl, metadata]);
+
+  if (sourceLink) {
+    appendChildren(feedItem, [titleEl, sourceLink, metadata]);
+  } else {
+    appendChildren(feedItem, [titleEl, metadata]);
+  }
+
+  appendChildren(card, [feedItem]);
 
   return card;
 };
@@ -157,7 +201,7 @@ const createTabNavigation = (onTabClick) => {
       className: 'feed__tab-button',
       text: feedType.label,
       attributes: {
-        'data-testid': `tab-${feedType.id}`,
+        'data-testid': toTabTestId(feedType.id),
         'data-feed-type': feedType.id,
       },
     });
@@ -193,7 +237,7 @@ const createSentinel = () => {
     className: 'feed__sentinel',
     attributes: {
       'data-testid': 'feed-sentinel',
-      hidden: 'true',
+      'aria-hidden': 'true',
     },
   });
 };

@@ -37,14 +37,14 @@ describe('Feed View - Infinite Scroll', () => {
   });
 
   describe('Sentinel element creation', () => {
-    it('creates hidden sentinel below feed list', () => {
+    it('creates sentinel below feed list', () => {
       const view = createFeedView({ container, controller: mockController });
       view.mount();
 
       // Find sentinel element.
       const sentinel = container.querySelector('[data-testid="feed-sentinel"]');
       expect(sentinel).toBeTruthy();
-      expect(sentinel.hidden).toBe(true);
+      expect(sentinel.hidden).toBe(false);
     });
 
     it('renders feed list before sentinel', () => {
