@@ -119,19 +119,12 @@ describe('comments-tree view', () => {
     expect(getDirectChildCommentIds(nestedList)).toEqual(['3022', '3021']);
     expect(getCommentById(view.element, 30221)).not.toBeNull();
 
-    // Parent traces and relative-time labels should stay visible for both top-level and nested comments.
-    const topLevelParentTrace = getScopedByTestId(
-      topLevelComment,
-      COMMENTS_TREE_TEST_IDS.parentTrace,
-    );
+    // Relative-time labels should stay visible for both top-level and nested comments.
     const topLevelTime = getScopedByTestId(topLevelComment, COMMENTS_TREE_TEST_IDS.time);
     const nestedComment = getCommentById(view.element, 3022);
-    const nestedParentTrace = getScopedByTestId(nestedComment, COMMENTS_TREE_TEST_IDS.parentTrace);
     const nestedTime = getScopedByTestId(nestedComment, COMMENTS_TREE_TEST_IDS.time);
 
-    expect(topLevelParentTrace?.textContent).toBe('Parent: 99');
     expect(topLevelTime?.textContent).toBe('relative-302');
-    expect(nestedParentTrace?.textContent).toBe('Parent: 302');
     expect(nestedTime?.textContent).toBe('relative-3022');
 
     view.destroy();
@@ -186,7 +179,7 @@ describe('comments-tree view', () => {
       },
     ]);
 
-    // The comment still renders for metadata and parent-trace purposes, but the stripped body stays hidden.
+    // The comment still renders for metadata purposes, but the stripped body stays hidden.
     const commentNode = getCommentById(view.element, 420);
     const body = getScopedByTestId(commentNode, COMMENTS_TREE_TEST_IDS.body);
 
@@ -220,7 +213,7 @@ describe('comments-tree view', () => {
   });
 
   it('adds stable depth and parent markers that match the rendered hierarchy', () => {
-    // Depth and parent data attributes are the view's explicit structural hooks for tests and styling.
+    // Depth and hidden parent data attributes remain available as structural hooks for tests and audits.
     const view = createCommentsTreeView();
 
     view.render(createMultiLevelComments());
@@ -234,26 +227,22 @@ describe('comments-tree view', () => {
     expect(topLevelComment?.getAttribute('data-parent-id')).toBe('99');
     expect(siblingTopLevelComment?.getAttribute('data-depth')).toBe('0');
 
-    // Nested replies should increment depth and expose their direct comment parent in both data and text form.
+    // Nested replies should increment depth and expose their direct comment parent in hidden data only.
     const nestedComment = getCommentById(view.element, 3022);
     const deepComment = getCommentById(view.element, 30221);
-    const nestedParentTrace = getScopedByTestId(nestedComment, COMMENTS_TREE_TEST_IDS.parentTrace);
-    const deepParentTrace = getScopedByTestId(deepComment, COMMENTS_TREE_TEST_IDS.parentTrace);
 
     expect(nestedComment?.getAttribute('data-depth')).toBe('1');
     expect(nestedComment?.style.getPropertyValue('--comment-depth')).toBe('1');
     expect(nestedComment?.getAttribute('data-parent-id')).toBe('302');
-    expect(nestedParentTrace?.textContent).toBe('Parent: 302');
     expect(deepComment?.getAttribute('data-depth')).toBe('2');
     expect(deepComment?.style.getPropertyValue('--comment-depth')).toBe('2');
     expect(deepComment?.getAttribute('data-parent-id')).toBe('3022');
-    expect(deepParentTrace?.textContent).toBe('Parent: 3022');
 
     // Public test-id hooks should exist for each rendered comment metadata surface.
     expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment)).toHaveLength(5);
     expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.author)).toHaveLength(5);
     expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.time)).toHaveLength(5);
-    expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.parentTrace)).toHaveLength(5);
+    expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.body)).toHaveLength(5);
 
     view.destroy();
   });

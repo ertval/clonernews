@@ -27,7 +27,6 @@ export const COMMENTS_TREE_TEST_IDS = Object.freeze({
   author: 'comments-tree-author',
   time: 'comments-tree-time',
   body: 'comments-tree-body',
-  parentTrace: 'comments-tree-parent-trace',
 });
 
 // Visibility is centralized so render and hide paths stay consistent.
@@ -43,10 +42,6 @@ const toDisplayAuthor = (value) =>
 // Missing timestamps fall back cleanly so the view never throws while formatting metadata.
 const toDisplayTime = (value) =>
   Number.isInteger(value) ? formatRelativeTime(value) : 'Unknown time';
-
-// Parent traces stay explicit for the audit even if upstream data is partially missing.
-const toDisplayParentTrace = (value) =>
-  Number.isInteger(value) ? `Parent: ${value}` : 'Parent: unknown';
 
 // Integer guards keep data attributes and CSS depth variables clean and intentional.
 const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
@@ -130,15 +125,6 @@ const createCommentNode = (node, depth) => {
     },
   });
 
-  // Parent traces are deliberately visible because AUDIT-G-03 requires that relationship in the UI.
-  const parentTrace = createElement('p', {
-    className: 'comments-tree__parent-trace',
-    text: toDisplayParentTrace(commentItem?.parent),
-    attributes: {
-      'data-testid': COMMENTS_TREE_TEST_IDS.parentTrace,
-    },
-  });
-
   // Comment bodies isolate the only sanitized rich-text surface in this feature.
   const body = createElement('div', {
     className: 'comments-tree__body',
@@ -174,7 +160,7 @@ const createCommentNode = (node, depth) => {
 
   // Static assembly keeps the rendered order obvious and avoids later mutation branches.
   commentHeader.append(author, time);
-  commentArticle.append(commentHeader, parentTrace, body, childList);
+  commentArticle.append(commentHeader, body, childList);
   commentNode.append(commentArticle);
 
   return commentNode;

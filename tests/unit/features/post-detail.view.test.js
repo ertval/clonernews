@@ -23,7 +23,7 @@ const getByTestId = (root, testId) => root.querySelector(`[data-testid="${testId
 // Repeated selectors are centralized so nested comment assertions stay concise and explicit.
 const getAllByTestId = (root, testId) => [...root.querySelectorAll(`[data-testid="${testId}"]`)];
 
-// Story-comment fixtures stay small but still exercise nested rendering and parent traces.
+// Story-comment fixtures stay small but still exercise nested rendering and hidden parent markers.
 const createNestedComments = () => [
   {
     item: {
@@ -125,7 +125,6 @@ describe('post-detail view', () => {
     const sanitizedImage = textBody?.querySelector('img');
     const commentsRoot = getByTestId(view.element, COMMENTS_TREE_TEST_IDS.root);
     const renderedComments = getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment);
-    const parentTraces = getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.parentTrace);
 
     expect(title?.textContent).toBe('Fish & Chips');
     expect(metadata?.textContent).toBe('alice • 7 points');
@@ -142,10 +141,8 @@ describe('post-detail view', () => {
     expect(renderedComments[0]?.getAttribute('data-comment-id')).toBe('501');
     expect(renderedComments[1]?.getAttribute('data-comment-id')).toBe('502');
     expect(renderedComments[1]?.getAttribute('data-parent-id')).toBe('501');
-    expect(parentTraces.map((element) => element.textContent)).toEqual([
-      'Parent: 5',
-      'Parent: 501',
-    ]);
+    expect(renderedComments[0]?.getAttribute('data-depth')).toBe('0');
+    expect(renderedComments[1]?.getAttribute('data-depth')).toBe('1');
 
     view.destroy();
   });

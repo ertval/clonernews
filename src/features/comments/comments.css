@@ -119,22 +119,6 @@
   font-size: 0.85rem;
 }
 
-/* Parent traces are visually explicit because TC-4 must surface the parent relationship in the UI. */
-.comments-tree__parent-trace {
-  margin: 0;
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  padding: 0.24rem 0.52rem;
-  border: 1px solid rgba(255, 180, 92, 0.16);
-  border-radius: 999px;
-  background: rgba(255, 180, 92, 0.08);
-  color: var(--color-accent-soft);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
 /* Comment bodies use relaxed typography because HN text can contain longer rich-text replies. */
 .comments-tree__body {
   color: var(--color-text);
@@ -253,11 +237,6 @@
 
   .comments-tree__item:not([data-depth="0"]) > .comments-tree__comment {
     border-inline-start-color: rgba(217, 119, 6, 0.18);
-  }
-
-  .comments-tree__parent-trace {
-    border-color: rgba(217, 119, 6, 0.16);
-    background: rgba(217, 119, 6, 0.08);
   }
 
   .comments-tree__body code {
