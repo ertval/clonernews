@@ -9,6 +9,7 @@ import DOMPurify from 'dompurify';
 import './post-detail.css';
 import { clearElement, createElement, setText } from '../../shared/dom-helpers.js';
 import { formatRelativeTime } from '../../shared/time-format.js';
+import { createCommentsTreeView } from '../comments/comments-tree.view.js';
 import { POST_DETAIL_RENDER_STATES } from './post-detail.render-state.js';
 
 /**
@@ -200,11 +201,14 @@ export const createPostDetailView = ({ onBack } = {}) => {
     },
   });
 
+  // The comments subview is created once so state transitions can reuse one mounted feature boundary.
+  const commentsView = createCommentsTreeView();
+
   // Static assembly happens once so later renders only update text and visibility instead of rebuilding nodes.
   urlSection.append(urlLink);
   textSection.append(textBody);
   header.append(backButton, title, status, metadata);
-  element.append(header, urlSection, textSection);
+  element.append(header, urlSection, textSection, commentsView.element);
   element.addEventListener('click', handleRootClick);
 
   // The initial skeleton hides optional content until a success state provides real values.
@@ -218,6 +222,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
     setText(urlLink, '');
     urlLink.setAttribute('href', '#');
     clearElement(textBody);
+    commentsView.hide();
     setVisibility(urlSection, false);
     setVisibility(textSection, false);
   };
@@ -270,9 +275,10 @@ export const createPostDetailView = ({ onBack } = {}) => {
   };
 
   // Story posts may show an outbound source link and may also include supplemental story text.
-  const renderStoryContent = (viewModel) => {
+  const renderStoryContent = (viewModel, comments) => {
     renderOptionalUrl(viewModel);
     renderOptionalText(viewModel);
+    commentsView.render(comments);
   };
 
   // Job posts commonly have no link and instead lean on a larger text body, but both fields remain optional.
@@ -298,7 +304,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
     setText(metadata, formatMetadata(viewModel));
 
     if (viewModel.type === 'story') {
-      renderStoryContent(viewModel);
+      renderStoryContent(viewModel, data?.comments);
       return;
     }
 
@@ -331,6 +337,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
     // Cleanup removes the delegated listener so future unmounting does not leak handlers.
     destroy() {
       element.removeEventListener('click', handleRootClick);
+      commentsView.destroy();
     },
   };
 };
