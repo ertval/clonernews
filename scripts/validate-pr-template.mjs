@@ -110,6 +110,11 @@ const TRACK_OWNERSHIP_BY_TRACK = Object.freeze({
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const DEFAULT_BRANCH_NAMES = Object.freeze(new Set(['main', 'master']));
+
+const isDefaultBranch = (branchName = '') =>
+  DEFAULT_BRANCH_NAMES.has(branchName.trim().toLowerCase());
+
 const PR_MESSAGE_DIRECTORY = path.join('docs', 'pr-messages');
 
 const normalizePath = (filePath) =>
@@ -289,32 +294,36 @@ const resolveTrackOwnership = (ticketIds) => {
   }));
 };
 
-const validateTicketAssociationAndScope = (argv) => {
+const validateTicketAssociationAndScope = (argv, branchName) => {
   const { baseReference, range } = resolveCommitRange(argv);
-  const branchName = runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { allowFailure: true }) ?? '';
   const commitMessages = runGit(['log', '--format=%B', range], { allowFailure: true }) ?? '';
+  const sharedBranch = isDefaultBranch(branchName);
+  const ticketIds = sharedBranch ? [] : extractTicketIds(`${branchName}\n${commitMessages}`);
 
-  const ticketIds = extractTicketIds(`${branchName}\n${commitMessages}`);
+  let ownershipScopes = [{ track: 'T0', ...TRACK_OWNERSHIP_BY_TRACK.T0 }];
 
-  if (ticketIds.length === 0) {
-    throw new Error(
-      [
-        'No ticket ID found in current branch name or commit messages.',
-        'Include at least one ID from docs/tickets.md (for example: TA-7) in the branch name or commit message.',
-      ].join('\n'),
-    );
+  if (!sharedBranch) {
+    if (ticketIds.length === 0) {
+      throw new Error(
+        [
+          'No ticket ID found in current branch name or commit messages.',
+          'Include at least one ID from docs/tickets.md (for example: TA-7) in the branch name or commit message.',
+        ].join('\n'),
+      );
+    }
+
+    const knownTicketIds = loadKnownTicketIds();
+    const unknownTicketIds = ticketIds.filter((ticketId) => !knownTicketIds.has(ticketId));
+
+    if (unknownTicketIds.length > 0) {
+      throw new Error(
+        `Unknown ticket IDs found in branch context: ${unknownTicketIds.join(', ')}. Update docs/tickets.md or fix commit metadata.`,
+      );
+    }
+
+    ownershipScopes = resolveTrackOwnership(ticketIds);
   }
 
-  const knownTicketIds = loadKnownTicketIds();
-  const unknownTicketIds = ticketIds.filter((ticketId) => !knownTicketIds.has(ticketId));
-
-  if (unknownTicketIds.length > 0) {
-    throw new Error(
-      `Unknown ticket IDs found in branch context: ${unknownTicketIds.join(', ')}. Update docs/tickets.md or fix commit metadata.`,
-    );
-  }
-
-  const ownershipScopes = resolveTrackOwnership(ticketIds);
   const ownershipLabels = ownershipScopes.map(
     ({ track, owner }) => `${track} (${owner})`,
   );
@@ -335,7 +344,9 @@ const validateTicketAssociationAndScope = (argv) => {
   if (outOfScopeFiles.length > 0) {
     throw new Error(
       [
-        `Changed files do not match the declared ticket scope for ${ticketIds.join(', ')}.`,
+        sharedBranch
+          ? 'Changed files do not match the shared main-branch scope.'
+          : `Changed files do not match the declared ticket scope for ${ticketIds.join(', ')}.`,
         `Track ownership scope: ${ownershipLabels.join(', ')}.`,
         `Base reference: ${baseReference}.`,
         `Out-of-scope files: ${outOfScopeFiles.join(', ')}`,
@@ -344,7 +355,9 @@ const validateTicketAssociationAndScope = (argv) => {
   }
 
   console.log(
-    `Ticket association and scope checks passed (tickets: ${ticketIds.join(', ')}, ownership: ${ownershipLabels.join(', ')}, base: ${baseReference}).`,
+    sharedBranch
+      ? `Shared branch scope checks passed (ownership: ${ownershipLabels.join(', ')}, base: ${baseReference}).`
+      : `Ticket association and scope checks passed (tickets: ${ticketIds.join(', ')}, ownership: ${ownershipLabels.join(', ')}, base: ${baseReference}).`,
   );
 };
 
@@ -402,7 +415,7 @@ const loadBodyFromFile = (filePath) => {
   return readFileSync(filePath, 'utf8');
 };
 
-const resolveBodySource = (argv) => {
+const resolveBodySource = (argv, branchName) => {
   const eventPath = resolveEventPath();
 
   if (eventPath) {
@@ -419,6 +432,10 @@ const resolveBodySource = (argv) => {
       body: loadBodyFromFile(filePath),
       sourceLabel: `file (${path.relative(process.cwd(), filePath)})`,
     };
+  }
+
+  if (isDefaultBranch(branchName)) {
+    return undefined;
   }
 
   const autoFilePath = resolveAutoLocalFilePath();
@@ -450,7 +467,8 @@ const findMissingCheckedItems = (body, labels) =>
     return !checkedItemPattern.test(body);
   });
 
-const source = resolveBodySource(process.argv);
+const branchName = getCurrentBranchName();
+const source = resolveBodySource(process.argv, branchName);
 
 if (source) {
   const missingSections = findMissingSections(source.body);
@@ -479,7 +497,11 @@ if (source) {
 
   console.log(`PR template validation passed (${source.sourceLabel}).`);
 } else {
-  console.log('No PR body source detected; skipping PR template section/checklist validation.');
+  console.log(
+    isDefaultBranch(branchName)
+      ? 'No PR body source detected on the default branch; skipping PR template section/checklist validation.'
+      : 'No PR body source detected; skipping PR template section/checklist validation.',
+  );
 }
 
-validateTicketAssociationAndScope(process.argv);
+validateTicketAssociationAndScope(process.argv, branchName);
