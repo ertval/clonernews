@@ -120,7 +120,10 @@ describe('comments-tree view', () => {
     expect(getCommentById(view.element, 30221)).not.toBeNull();
 
     // Parent traces and relative-time labels should stay visible for both top-level and nested comments.
-    const topLevelParentTrace = getScopedByTestId(topLevelComment, COMMENTS_TREE_TEST_IDS.parentTrace);
+    const topLevelParentTrace = getScopedByTestId(
+      topLevelComment,
+      COMMENTS_TREE_TEST_IDS.parentTrace,
+    );
     const topLevelTime = getScopedByTestId(topLevelComment, COMMENTS_TREE_TEST_IDS.time);
     const nestedComment = getCommentById(view.element, 3022);
     const nestedParentTrace = getScopedByTestId(nestedComment, COMMENTS_TREE_TEST_IDS.parentTrace);

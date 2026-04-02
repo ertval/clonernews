@@ -5,6 +5,7 @@
 // Constraints: tests stay within jsdom, use stable data-testid hooks, and avoid coupling to future route wiring.
 import { describe, expect, it, vi } from 'vitest';
 
+import { COMMENTS_TREE_TEST_IDS } from '../../../src/features/comments/comments-tree.view.js';
 import {
   createErrorPostDetailState,
   createLoadingPostDetailState,
@@ -18,6 +19,36 @@ import {
 
 // Data-testid lookup keeps assertions aligned with the feature's public DOM contract.
 const getByTestId = (root, testId) => root.querySelector(`[data-testid="${testId}"]`);
+
+// Repeated selectors are centralized so nested comment assertions stay concise and explicit.
+const getAllByTestId = (root, testId) => [...root.querySelectorAll(`[data-testid="${testId}"]`)];
+
+// Story-comment fixtures stay small but still exercise nested rendering and parent traces.
+const createNestedComments = () => [
+  {
+    item: {
+      id: 501,
+      type: 'comment',
+      by: 'root-commenter',
+      time: 501,
+      text: '<p>Root comment</p>',
+      parent: 5,
+    },
+    comments: [
+      {
+        item: {
+          id: 502,
+          type: 'comment',
+          by: 'reply-commenter',
+          time: 502,
+          text: '<p>Reply comment</p>',
+          parent: 501,
+        },
+        comments: [],
+      },
+    ],
+  },
+];
 
 describe('post-detail view', () => {
   it('renders the loading skeleton with optional sections hidden', () => {
@@ -68,6 +99,7 @@ describe('post-detail view', () => {
     // Story rendering should keep plain fields on text sinks while sanitizing only the API text field.
     const view = createPostDetailView();
     const state = createSuccessPostDetailState({
+      comments: createNestedComments(),
       viewModel: {
         id: 5,
         type: 'story',
@@ -91,6 +123,9 @@ describe('post-detail view', () => {
     const textSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.textSection);
     const textBody = getByTestId(view.element, POST_DETAIL_TEST_IDS.textBody);
     const sanitizedImage = textBody?.querySelector('img');
+    const commentsRoot = getByTestId(view.element, COMMENTS_TREE_TEST_IDS.root);
+    const renderedComments = getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment);
+    const parentTraces = getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.parentTrace);
 
     expect(title?.textContent).toBe('Fish & Chips');
     expect(metadata?.textContent).toBe('alice • 7 points');
@@ -102,14 +137,38 @@ describe('post-detail view', () => {
     expect(textBody?.querySelector('strong')?.textContent).toBe('world');
     expect(textBody?.querySelector('script')).toBeNull();
     expect(sanitizedImage?.getAttribute('onerror')).toBeNull();
+    expect(commentsRoot?.hidden).toBe(false);
+    expect(renderedComments).toHaveLength(2);
+    expect(renderedComments[0]?.getAttribute('data-comment-id')).toBe('501');
+    expect(renderedComments[1]?.getAttribute('data-comment-id')).toBe('502');
+    expect(renderedComments[1]?.getAttribute('data-parent-id')).toBe('501');
+    expect(parentTraces.map((element) => element.textContent)).toEqual([
+      'Parent: 5',
+      'Parent: 501',
+    ]);
 
     view.destroy();
   });
 
-  it('renders a job success state without breaking when the url is missing', () => {
-    // Job posts often rely on their body text, so the missing-url case must stay visually stable.
+  it('keeps comments hidden for job success states', () => {
+    // Job posts should not leave a comments tree visible even if a previous story render populated one.
     const view = createPostDetailView();
-    const state = createSuccessPostDetailState({
+    const storyState = createSuccessPostDetailState({
+      comments: createNestedComments(),
+      viewModel: {
+        id: 5,
+        type: 'story',
+        title: 'Story before job',
+        author: 'alice',
+        time: null,
+        score: 7,
+        url: null,
+        hasUrl: false,
+        text: '<p>Story body</p>',
+        hasText: true,
+      },
+    });
+    const jobState = createSuccessPostDetailState({
       viewModel: {
         id: 6,
         type: 'job',
@@ -124,18 +183,22 @@ describe('post-detail view', () => {
       },
     });
 
-    view.render(state);
+    view.render(storyState);
+    view.render(jobState);
 
     const metadata = getByTestId(view.element, POST_DETAIL_TEST_IDS.metadata);
     const urlSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.urlSection);
     const textSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.textSection);
     const textBody = getByTestId(view.element, POST_DETAIL_TEST_IDS.textBody);
+    const commentsRoot = getByTestId(view.element, COMMENTS_TREE_TEST_IDS.root);
 
     expect(view.element.dataset.postType).toBe('job');
     expect(metadata?.textContent).toBe('team');
     expect(urlSection?.hidden).toBe(true);
     expect(textSection?.hidden).toBe(false);
     expect(textBody?.textContent).toContain('Now hiring');
+    expect(commentsRoot?.hidden).toBe(true);
+    expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment)).toHaveLength(0);
 
     view.destroy();
   });
@@ -169,10 +232,43 @@ describe('post-detail view', () => {
     view.destroy();
   });
 
-  it('renders not-found and error states with the correct fallback copy', () => {
-    // These states should reuse the skeleton while clearing any previous success-specific content.
+  it('clears previously rendered comments for loading, not-found, and error states', () => {
+    // Non-success states should never leave stale comments visible after a prior story render.
     const view = createPostDetailView();
+    const successState = createSuccessPostDetailState({
+      comments: createNestedComments(),
+      viewModel: {
+        id: 5,
+        type: 'story',
+        title: 'Story with comments',
+        author: 'alice',
+        time: null,
+        score: 7,
+        url: null,
+        hasUrl: false,
+        text: '<p>Story body</p>',
+        hasText: true,
+      },
+    });
+    const commentsRoot = getByTestId(view.element, COMMENTS_TREE_TEST_IDS.root);
 
+    view.render(successState);
+
+    expect(commentsRoot?.hidden).toBe(false);
+    expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment)).toHaveLength(2);
+
+    view.render(createLoadingPostDetailState());
+
+    expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.title)?.textContent).toBe(
+      'Loading post…',
+    );
+    expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.status)?.textContent).toBe(
+      'Fetching post details…',
+    );
+    expect(commentsRoot?.hidden).toBe(true);
+    expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment)).toHaveLength(0);
+
+    view.render(successState);
     view.render(createNotFoundPostDetailState('Missing item'));
 
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.title)?.textContent).toBe(
@@ -181,7 +277,10 @@ describe('post-detail view', () => {
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.status)?.textContent).toBe(
       'Missing item',
     );
+    expect(commentsRoot?.hidden).toBe(true);
+    expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment)).toHaveLength(0);
 
+    view.render(successState);
     view.render(createErrorPostDetailState('Network timeout'));
 
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.title)?.textContent).toBe(
@@ -192,6 +291,8 @@ describe('post-detail view', () => {
     );
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.urlSection)?.hidden).toBe(true);
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.textSection)?.hidden).toBe(true);
+    expect(commentsRoot?.hidden).toBe(true);
+    expect(getAllByTestId(view.element, COMMENTS_TREE_TEST_IDS.comment)).toHaveLength(0);
 
     view.destroy();
   });
