@@ -23,10 +23,10 @@ export const COMMENTS_TREE_TEST_IDS = Object.freeze({
   root: 'comments-tree',
   heading: 'comments-tree-heading',
   list: 'comments-tree-list',
-  comment: 'comments-tree-comment',
+  comment: 'comment-item',
   author: 'comments-tree-author',
-  parent: 'comments-tree-parent',
-  time: 'comments-tree-time',
+  parent: 'comment-parent',
+  time: 'comment-time',
   body: 'comments-tree-body',
 });
 
@@ -90,7 +90,7 @@ const renderSanitizedBody = (element, value) => {
  * @param {number} depth
  * @returns {HTMLElement}
  */
-const createCommentNode = (node, depth) => {
+const createCommentNode = (node, depth, rootPostId) => {
   // Tree traversal accepts only the existing Track A node shape and falls back safely when partial data appears.
   const commentItem = node?.item ?? null;
   // Child comments are sorted defensively so each depth level always renders newest-first.
@@ -101,6 +101,12 @@ const createCommentNode = (node, depth) => {
   const commentId = isPositiveInteger(commentItem?.id) ? commentItem.id : undefined;
   // Parent IDs are surfaced exactly as supplied by the get-item use case.
   const parentId = isPositiveInteger(commentItem?.parent) ? commentItem.parent : undefined;
+  const parentPostId =
+    isPositiveInteger(rootPostId) || normalizedDepth > 0
+      ? rootPostId
+      : isPositiveInteger(parentId)
+        ? parentId
+        : undefined;
 
   // Each list item is the authoritative root for one rendered comment node.
   const commentNode = createElement('li', {
@@ -109,7 +115,10 @@ const createCommentNode = (node, depth) => {
       'data-testid': COMMENTS_TREE_TEST_IDS.comment,
       'data-comment-id': commentId,
       'data-parent-id': parentId,
+      'data-parent-post-id': parentPostId,
+      'data-parent': parentPostId,
       'data-depth': normalizedDepth,
+      'data-time': Number.isInteger(commentItem?.time) ? commentItem.time : undefined,
     },
   });
 
@@ -138,9 +147,12 @@ const createCommentNode = (node, depth) => {
   // Parent references stay visible so audit checks can confirm each comment points to the expected parent item.
   const parent = createElement('span', {
     className: 'comments-tree__parent',
-    text: parentId !== undefined ? `Reply to #${parentId}` : 'Reply target unavailable',
+    text: parentPostId !== undefined ? `Parent post #${parentPostId}` : 'Reply target unavailable',
     attributes: {
       'data-testid': COMMENTS_TREE_TEST_IDS.parent,
+      'data-parent-post-id': parentPostId,
+      'data-parent-id': parentId,
+      'data-parent': parentPostId,
     },
   });
 
@@ -150,6 +162,7 @@ const createCommentNode = (node, depth) => {
     text: toDisplayTime(commentItem?.time),
     attributes: {
       'data-testid': COMMENTS_TREE_TEST_IDS.time,
+      'data-time': Number.isInteger(commentItem?.time) ? commentItem.time : undefined,
     },
   });
 
@@ -177,7 +190,7 @@ const createCommentNode = (node, depth) => {
 
   // Recursive rendering consumes the existing tree shape directly with one extra depth level.
   for (const childNode of childNodes) {
-    childListFragment.append(createCommentNode(childNode, normalizedDepth + 1));
+    childListFragment.append(createCommentNode(childNode, normalizedDepth + 1, parentPostId));
   }
 
   // The fragment is appended in one operation to avoid repeated reflow while recursing.
@@ -261,7 +274,7 @@ export const createCommentsTreeView = () => {
 
       // Each top-level node starts at depth zero so nested indentation remains predictable.
       for (const commentNode of sortedComments) {
-        listFragment.append(createCommentNode(commentNode, 0));
+        listFragment.append(createCommentNode(commentNode, 0, undefined));
       }
 
       // One append keeps the final DOM update compact and deterministic.

@@ -22,6 +22,14 @@ const createStoryItem = ({ id, time }) => ({
   title: `Story ${id}`,
 });
 
+// Poll fixtures cover the derived poll feed path that scans top-story IDs.
+const createPollItem = ({ id, time }) => ({
+  id,
+  type: 'poll',
+  time,
+  title: `Poll ${id}`,
+});
+
 // Microtask flushing lets the concurrency test observe the batch boundary before releasing promises.
 const flushMicrotasks = async (turns = 4) => {
   for (let index = 0; index < turns; index += 1) {
@@ -162,7 +170,7 @@ describe('list-items use case', () => {
     [
       'invalid feed type',
       { type: 'archive', page: 1 },
-      'Invalid feed type. Expected one of: top, new, ask, show, job.',
+      'Invalid feed type. Expected one of: top, new, ask, show, job, poll.',
     ],
     ['invalid page', { type: 'top', page: 0 }, 'Invalid page. Page must be a positive integer.'],
     [
@@ -198,6 +206,40 @@ describe('list-items use case', () => {
     expect(result).toEqual(expect.objectContaining({ ok: true }));
     expect(fetchedIds).toEqual(feedIds.slice(10, 20));
     expect(api.getItem).toHaveBeenCalledTimes(10);
+  });
+
+  // Poll feed IDs are derived from top stories because the HN API has no dedicated pollstories endpoint.
+  it('derives poll pages from top feed IDs and filters only poll items', async () => {
+    const feedIds = [1, 2, 3, 4, 5, 6];
+    const itemsById = new Map([
+      [1, createStoryItem({ id: 1, time: 10 })],
+      [2, createPollItem({ id: 2, time: 20 })],
+      [3, createStoryItem({ id: 3, time: 30 })],
+      [4, createStoryItem({ id: 4, time: 40 })],
+      [5, createPollItem({ id: 5, time: 50 })],
+      [6, createStoryItem({ id: 6, time: 60 })],
+    ]);
+
+    const api = {
+      getFeedIds: vi.fn(async () => ok(feedIds)),
+      getItem: vi.fn(async (id) => ok(itemsById.get(id))),
+    };
+
+    const pageOneResult = await runListItems({ api, type: 'poll', page: 1, limit: 1 });
+    const pageTwoResult = await runListItems({ api, type: 'poll', page: 2, limit: 1 });
+
+    expect(api.getFeedIds).toHaveBeenNthCalledWith(1, 'top');
+    expect(api.getFeedIds).toHaveBeenNthCalledWith(2, 'top');
+
+    expect(pageOneResult).toEqual(expect.objectContaining({ ok: true }));
+    expect(pageOneResult.data.items).toHaveLength(1);
+    expect(pageOneResult.data.items[0].type).toBe('poll');
+    expect(pageOneResult.data.hasMore).toBe(true);
+
+    expect(pageTwoResult).toEqual(expect.objectContaining({ ok: true }));
+    expect(pageTwoResult.data.items).toHaveLength(1);
+    expect(pageTwoResult.data.items[0].type).toBe('poll');
+    expect(pageTwoResult.data.hasMore).toBe(false);
   });
 
   // Sorting happens at the end, so the original feed order should never leak into the response.

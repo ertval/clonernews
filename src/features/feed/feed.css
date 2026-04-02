@@ -165,8 +165,9 @@
 
 /* Sentinel element for infinite scroll (hidden, below feed list) */
 .feed__sentinel {
+  width: 100%;
   height: 1px;
-  visibility: hidden;
+  opacity: 0;
   pointer-events: none;
 }
 
