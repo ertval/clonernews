@@ -28,6 +28,26 @@ const FEED_TYPES = Object.freeze([
   { id: 'show', label: 'Show HN' },
 ]);
 
+const SAFE_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:']);
+
+/**
+ * Normalize an external href and reject non-http(s) protocols.
+ * @param {unknown} rawUrl
+ * @returns {string | null}
+ */
+const toSafeExternalHref = (rawUrl) => {
+  if (typeof rawUrl !== 'string') {
+    return null;
+  }
+
+  try {
+    const parsedUrl = new URL(rawUrl);
+    return SAFE_EXTERNAL_PROTOCOLS.has(parsedUrl.protocol) ? parsedUrl.href : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Create a skeleton card placeholder for loading state.
  * @returns {HTMLElement}
@@ -49,6 +69,7 @@ const createStoryCard = (item) => {
   const commentCount = item.descendants ?? 0;
   const score = item.score ?? 0;
   const author = item.by ?? 'Anonymous';
+  const safeExternalHref = toSafeExternalHref(item.url);
 
   // Build the card structure with safe DOM methods.
   const card = createElement('article', {
@@ -62,12 +83,12 @@ const createStoryCard = (item) => {
   // Title rendered as a safe anchor element, or plain h3 if no URL.
   // External URLs use item.url; internal item links use hash routing.
   let titleEl;
-  if (item.url) {
+  if (safeExternalHref) {
     // Safe anchor for external story/job links with explicit href.
     const anchor = createElement('a', {
       text: item.title,
       attributes: {
-        href: item.url,
+        href: safeExternalHref,
         rel: 'noopener noreferrer',
         target: '_blank',
         'data-testid': 'card-title-link',
