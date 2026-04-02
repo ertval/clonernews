@@ -6,9 +6,18 @@
  * Notes: Tests keep controller mocks minimal so URL trust-boundary behavior is isolated.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createFeedView } from '../../../../src/features/feed/feed.view.js';
+
+// Mock IntersectionObserver for mount tests.
+beforeEach(() => {
+  global.IntersectionObserver = vi.fn(() => ({
+    observe: vi.fn(),
+    disconnect: vi.fn(),
+    unobserve: vi.fn(),
+  }));
+});
 
 // Test-id lookup is centralized so assertions target the same public selectors used by e2e tests.
 const getByTestId = (root, testId) => root.querySelector(`[data-testid="${testId}"]`);
@@ -17,12 +26,13 @@ const getByTestId = (root, testId) => root.querySelector(`[data-testid="${testId
 const createControllerMock = (items) => {
   return {
     // Mount callback simulates an already-resolved feed so the view renders cards synchronously in the test.
+    // New signature: onStateChange(items, isLoading, error, hasMore)
     mount: vi.fn((onStateChange) => {
-      onStateChange(items, false);
+      onStateChange(items, false, undefined, true);
     }),
     // Tab switching returns a resolved promise because the view click handler awaits this method.
     switchTab: vi.fn(async (_tabType, onStateChange) => {
-      onStateChange(items, false);
+      onStateChange(items, false, undefined, true);
     }),
     // Unmount exists for API completeness and to keep teardown assertions available if needed later.
     unmount: vi.fn(),

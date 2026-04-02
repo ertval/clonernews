@@ -163,6 +163,13 @@
   opacity: 0.8;
 }
 
+/* Sentinel element for infinite scroll (hidden, below feed list) */
+.feed__sentinel {
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Responsive layout */
 @media (max-width: 640px) {
   .feed__tabs {

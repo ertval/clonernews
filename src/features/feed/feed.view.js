@@ -1,7 +1,8 @@
 /*
- * Purpose: Render feed UI with tab navigation, story cards, and skeleton loaders.
+ * Purpose: Render feed UI with tab navigation, story cards, skeleton loaders, and infinite scroll.
  * Public API: createFeedView({ container, controller }) mounts and manages DOM updates.
- * Implementation notes: Uses createElement only, DOMPurify for safety check, data-testid for testing.
+ * Implementation notes: IntersectionObserver tracks sentinel element for page loads; uses DocumentFragment
+ * for batch DOM insertions; observer cleanup prevents memory leaks; loading flag prevents duplicate requests.
  */
 
 import { appendChildren, clearElement, createElement } from '../../shared/dom-helpers.js';
@@ -17,7 +18,6 @@ import { formatRelativeTime } from '../../shared/time-format.js';
  * @typedef {Object} FeedView
  * @property {() => void} mount
  * @property {() => void} unmount
- * @property {() => void} render
  */
 
 const FEED_TYPES = Object.freeze([
@@ -28,6 +28,7 @@ const FEED_TYPES = Object.freeze([
   { id: 'show', label: 'Show HN' },
 ]);
 
+// Protocol whitelist for safe external links.
 const SAFE_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:']);
 
 /**
@@ -81,10 +82,8 @@ const createStoryCard = (item) => {
   });
 
   // Title rendered as a safe anchor element, or plain h3 if no URL.
-  // External URLs use item.url; internal item links use hash routing.
   let titleEl;
   if (safeExternalHref) {
-    // Safe anchor for external story/job links with explicit href.
     const anchor = createElement('a', {
       text: item.title,
       attributes: {
@@ -99,7 +98,6 @@ const createStoryCard = (item) => {
       children: [anchor],
     });
   } else {
-    // Fallback to plain title for items without external URL.
     titleEl = createElement('h3', {
       className: 'feed-card__title',
       text: item.title,
@@ -164,7 +162,7 @@ const createTabNavigation = (onTabClick) => {
     });
 
     button.addEventListener('click', () => {
-      onTabClick(feedType.id);
+      void onTabClick(feedType.id);
     });
 
     return button;
@@ -182,6 +180,20 @@ const createItemsList = () => {
   return createElement('div', {
     className: 'feed__list',
     attributes: { 'data-testid': 'feed-list' },
+  });
+};
+
+/**
+ * Create hidden sentinel element for IntersectionObserver.
+ * @returns {HTMLElement}
+ */
+const createSentinel = () => {
+  return createElement('div', {
+    className: 'feed__sentinel',
+    attributes: {
+      'data-testid': 'feed-sentinel',
+      hidden: 'true',
+    },
   });
 };
 
@@ -209,6 +221,20 @@ const renderStoryCards = (listContainer, items) => {
 };
 
 /**
+ * Append story cards to existing list (infinite scroll).
+ * @param {HTMLElement} listContainer
+ * @param {Array<Object>} items
+ * @returns {void}
+ */
+const appendStoryCards = (listContainer, items) => {
+  // Use DocumentFragment for batch insert to avoid reflow thrashing.
+  const fragment = document.createDocumentFragment();
+  const cards = items.map(createStoryCard);
+  appendChildren(fragment, cards);
+  listContainer.append(fragment);
+};
+
+/**
  * Render error message.
  * @param {HTMLElement} listContainer
  * @param {string} errorMessage
@@ -233,7 +259,7 @@ const renderError = (listContainer, errorMessage) => {
 };
 
 /**
- * Create the feed view.
+ * Create the feed view with infinite scroll support.
  * @param {FeedViewDependencies} dependencies
  * @returns {FeedView}
  */
@@ -247,26 +273,47 @@ export const createFeedView = ({ container, controller }) => {
   }
 
   let listContainer;
+  let sentinel;
+  let intersectionObserver = null;
 
   /**
-   * Handle state changes from controller (items, loading, error).
-   * @param {Array<Object>} items
+   * Handle state changes from controller (items, loading, error, hasMore).
+   * For initial page: replaces all items. For appended page: adds to list.
+   * @param {Array<Object> | undefined} items
    * @param {boolean} isLoading
-   * @param {string} error
+   * @param {string | undefined} error
+   * @param {boolean} hasMore
    * @returns {void}
    */
-  const onStateChange = (items, isLoading, error) => {
+  const onStateChange = (items, isLoading, error, hasMore) => {
+    // Loading state: show skeletons for initial load.
     if (isLoading) {
       renderSkeletons(listContainer);
       return;
     }
 
+    // Error state: show error message (don't clear list if appending).
     if (error) {
       renderError(listContainer, error);
       return;
     }
 
-    renderStoryCards(listContainer, items);
+    // Items present: render or append them.
+    if (Array.isArray(items)) {
+      // For initial page, items are already filtered by controller; replace list.
+      if (listContainer.children.length === 0) {
+        renderStoryCards(listContainer, items);
+      } else {
+        // For appended pages, add to existing list via DocumentFragment.
+        appendStoryCards(listContainer, items);
+      }
+    }
+
+    // Update observer based on hasMore: disconnect if no more pages to load.
+    if (!hasMore && intersectionObserver) {
+      intersectionObserver.disconnect();
+      intersectionObserver = null;
+    }
   };
 
   /**
@@ -279,27 +326,58 @@ export const createFeedView = ({ container, controller }) => {
   };
 
   /**
+   * Intersection callback: triggered when sentinel becomes visible.
+   * Calls controller.loadMorePage to fetch next page.
+   * @param {IntersectionObserverEntry[]} entries
+   * @returns {void}
+   */
+  const handleSentinelIntersect = (entries) => {
+    for (const entry of entries) {
+      // Trigger load only when sentinel enters viewport.
+      if (entry.isIntersecting) {
+        void controller.loadMorePage(onStateChange);
+      }
+    }
+  };
+
+  /**
    * Mount the feed view into the container.
    * @returns {void}
    */
   const mount = () => {
     clearElement(container);
 
-    // Build the view structure.
+    // Build the view structure: tabs + list + sentinel.
     const tabNav = createTabNavigation(handleTabClick);
     listContainer = createItemsList();
+    sentinel = createSentinel();
 
-    appendChildren(container, [tabNav, listContainer]);
+    appendChildren(container, [tabNav, listContainer, sentinel]);
 
-    // Initialize with default feed.
+    // Create IntersectionObserver to watch sentinel for page loads.
+    intersectionObserver = new IntersectionObserver(handleSentinelIntersect, {
+      root: null, // Viewport
+      rootMargin: '100px', // Load before sentinel fully visible
+      threshold: 0.01,
+    });
+    intersectionObserver.observe(sentinel);
+
+    // Initialize with default feed on first page.
     controller.mount(onStateChange);
   };
 
   /**
-   * Unmount and clean up.
+   * Unmount and clean up: disconnect observer, abort pending requests.
    * @returns {void}
    */
   const unmount = () => {
+    // Disconnect observer to prevent memory leaks.
+    if (intersectionObserver) {
+      intersectionObserver.disconnect();
+      intersectionObserver = null;
+    }
+
+    // Abort any pending requests via controller.
     controller.unmount();
     clearElement(container);
   };
