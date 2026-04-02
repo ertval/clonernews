@@ -221,7 +221,7 @@
   outline-offset: 3px;
 }
 
-/* Nested lists add vertical rhythm and a subtle thread rule so the hierarchy stays readable. */
+/* Nested lists add vertical rhythm while leaving hierarchy to indentation and card-edge accents. */
 .comments-tree__children {
   position: relative;
   display: grid;
@@ -229,20 +229,6 @@
   margin-top: 0.25rem;
   padding-top: 0.6rem;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-/* A soft thread line makes the parent-child relationship legible without adding extra markup. */
-.comments-tree__children::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0.22rem;
-  width: 1px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 180, 92, 0),
-    rgba(255, 180, 92, 0.3) 22%,
-    rgba(255, 180, 92, 0.12)
-  );
 }
 
 /* Light mode lowers contrast on borders and fills so the thread remains crisp on bright surfaces. */
@@ -285,15 +271,6 @@
 
   .comments-tree__children {
     border-top-color: rgba(15, 23, 42, 0.08);
-  }
-
-  .comments-tree__children::before {
-    background: linear-gradient(
-      180deg,
-      rgba(217, 119, 6, 0),
-      rgba(217, 119, 6, 0.26) 22%,
-      rgba(217, 119, 6, 0.1)
-    );
   }
 }
 
