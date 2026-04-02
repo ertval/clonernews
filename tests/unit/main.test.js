@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-// Main-app tests pin the thin route wiring between the shared router contract and the feed/post-detail features.
+// Main-app tests pin the route wiring between the shared router contract and the feed/detail/live-banner features.
 // Public API under test: createApp start/stop behavior for feed and item routes.
-// Constraints: tests inject fake router/controller/view/feedView dependencies so no network or real shell code runs.
+// Constraints: tests inject fake router, controller, and view dependencies so no network or real shell code runs.
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/main.js';
@@ -47,31 +47,98 @@ const createFakeRouter = (initialRoute = feedRoute) => {
   };
 };
 
-// Test container setup creates the app structure with feature container for routing.
+// Test container creation mirrors the app shell structure without depending on index.html.
 const createTestContainer = () => {
   const app = document.createElement('div');
   app.id = 'app';
 
-  const header = document.createElement('header');
-  header.className = 'app-header';
-
-  const main = document.createElement('main');
-  main.className = 'app-main';
-
   const featureContainer = document.createElement('div');
   featureContainer.className = 'app-feature';
 
-  main.append(featureContainer);
-  app.append(header, main);
+  const bootScreen = document.createElement('main');
+  bootScreen.className = 'boot-screen';
+  bootScreen.dataset.testid = 'boot-screen';
+  bootScreen.textContent = 'Boot screen';
+
+  featureContainer.append(bootScreen);
+  app.append(featureContainer);
   document.body.replaceChildren(app);
 
   return featureContainer;
+};
+
+// Feed harness keeps app-shell tests deterministic by avoiding the real feed implementation.
+const createFeedHarness = () => {
+  const mount = vi.fn();
+  const unmount = vi.fn();
+
+  const createFeedViewImpl = vi.fn(({ container }) => {
+    const element = document.createElement('section');
+    element.dataset.testid = 'feed-view';
+
+    mount.mockImplementation(() => {
+      container.replaceChildren(element);
+    });
+
+    unmount.mockImplementation(() => {
+      element.remove();
+    });
+
+    return { mount, unmount };
+  });
+
+  return {
+    createFeedViewImpl,
+    feedController: {
+      switchTab: vi.fn(),
+      mount: vi.fn(),
+      unmount: vi.fn(),
+      loadMorePage: vi.fn(),
+    },
+    mount,
+    unmount,
+  };
+};
+
+// Banner harness keeps app-shell tests deterministic by avoiding real poll timers and network adapters.
+const createLiveBannerHarness = () => {
+  const mount = vi.fn();
+  const unmount = vi.fn();
+  const refresh = vi.fn(async () => ({ ok: true, data: undefined }));
+  const destroy = vi.fn();
+
+  return {
+    createLiveBannerViewImpl: vi.fn(() => {
+      const element = document.createElement('section');
+      element.dataset.testid = 'live-banner';
+      return {
+        element,
+        render: vi.fn(),
+        destroy,
+      };
+    }),
+    createLiveBannerControllerImpl: vi.fn(() => ({
+      mount,
+      unmount,
+      refresh,
+    })),
+    pollUpdates: {
+      poll: vi.fn(async () => ({ ok: true, data: {} })),
+      subscribe: vi.fn(() => () => {}),
+    },
+    destroy,
+    mount,
+    refresh,
+    unmount,
+  };
 };
 
 describe('main app route wiring', () => {
   it('mounts the post-detail flow when the initial route is an item', async () => {
     // Initial item routes should render loading first, then the mapped success state once data arrives.
     const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
     const router = createFakeRouter(itemRoute);
     const load = vi.fn(async () => ({
       ok: true,
@@ -103,8 +170,13 @@ describe('main app route wiring', () => {
     const app = createApp({
       featureContainer,
       router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
       postDetailController: { load },
       createPostDetailViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
     });
 
     app.start();
@@ -124,40 +196,54 @@ describe('main app route wiring', () => {
         }),
       }),
     );
-    expect(featureContainer.firstElementChild?.dataset.testid).toBe('fake-detail-view');
+    expect(featureContainer.querySelector('[data-testid="fake-detail-view"]')).not.toBeNull();
+    expect(feedHarness.mount).not.toHaveBeenCalled();
+    expect(liveBannerHarness.mount).not.toHaveBeenCalled();
 
     app.stop();
   });
 
-  it('mounts the feed view when routing to the feed route', async () => {
-    // Feed routes should mount the feed view with the controller.
+  it('mounts the feed view and live banner when the initial route is feed', async () => {
+    // Feed routes should compose the banner above the feed content and mount both pieces together.
     const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
     const router = createFakeRouter(feedRoute);
-    const mount = vi.fn();
-    const unmount = vi.fn();
-    const createFeedViewImpl = vi.fn(() => ({
-      mount,
-      unmount,
-    }));
 
     const app = createApp({
       featureContainer,
       router,
-      createFeedViewImpl,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
     });
 
     app.start();
     await flushMicrotasks();
 
-    expect(createFeedViewImpl).toHaveBeenCalledTimes(1);
-    expect(mount).toHaveBeenCalledTimes(1);
+    expect(feedHarness.createFeedViewImpl).toHaveBeenCalledTimes(1);
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(liveBannerHarness.createLiveBannerControllerImpl).toHaveBeenCalledTimes(1);
+    expect(liveBannerHarness.mount).toHaveBeenCalledTimes(1);
+    expect(featureContainer.querySelector('[data-testid="app-feed-route"]')).not.toBeNull();
+    expect(featureContainer.querySelector('[data-testid="app-feed-banner"]')).not.toBeNull();
+    expect(featureContainer.querySelector('[data-testid="feed-view"]')).not.toBeNull();
+    expect(featureContainer.querySelector('[data-testid="live-banner"]')).not.toBeNull();
 
     app.stop();
+
+    expect(feedHarness.unmount).toHaveBeenCalledTimes(1);
+    expect(liveBannerHarness.unmount).toHaveBeenCalledTimes(1);
+    expect(liveBannerHarness.destroy).toHaveBeenCalledTimes(1);
   });
 
-  it('switches from detail to feed by unmounting detail and mounting feed', async () => {
-    // Routing from item to feed should clean up the detail view and mount the feed.
+  it('switches from detail to feed by unmounting the detail view and mounting the feed shell', async () => {
+    // Routing from item to feed should clean up the detail view before the banner and feed are mounted.
     const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
     const router = createFakeRouter(itemRoute);
     const load = vi.fn(async () => ({
       ok: true,
@@ -189,30 +275,35 @@ describe('main app route wiring', () => {
       };
     });
 
-    const feedMount = vi.fn();
-    const createFeedViewImpl = vi.fn(() => ({
-      mount: feedMount,
-      unmount: vi.fn(),
-    }));
-
     const app = createApp({
       featureContainer,
       router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
       postDetailController: { load },
       createPostDetailViewImpl,
-      createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
     });
 
     app.start();
     await flushMicrotasks();
 
-    // Now route back to feed
     router.emit(feedRoute);
     await flushMicrotasks();
 
     expect(destroy).toHaveBeenCalledTimes(1);
-    expect(feedMount).toHaveBeenCalledTimes(1); // mounted once when routing to feed
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(liveBannerHarness.mount).toHaveBeenCalledTimes(1);
+    expect(featureContainer.querySelector('[data-testid="app-feed-route"]')).not.toBeNull();
+    expect(featureContainer.querySelector('[data-testid="feed-view"]')).not.toBeNull();
+    expect(featureContainer.querySelector('[data-testid="live-banner"]')).not.toBeNull();
 
     app.stop();
+
+    expect(feedHarness.unmount).toHaveBeenCalledTimes(1);
+    expect(liveBannerHarness.unmount).toHaveBeenCalledTimes(1);
+    expect(liveBannerHarness.destroy).toHaveBeenCalledTimes(1);
   });
 });
