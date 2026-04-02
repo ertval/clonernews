@@ -41,6 +41,7 @@ import { MIN_POLL_INTERVAL_MS } from '../../core/use-cases/poll-updates.js';
 
 const ok = (data) => ({ ok: true, data });
 const err = (error) => ({ ok: false, error });
+const POLL_INTERVAL_SAFETY_MARGIN_MS = 100;
 
 // Hidden state is shared so every reset path renders the same stable contract.
 const HIDDEN_BANNER_STATE = Object.freeze({
@@ -152,8 +153,11 @@ export const createLiveBannerController = ({
         unsubscribe = pollUpdates.subscribe(handlePollUpdates);
       }
 
-      // The controller never schedules faster than the shared minimum polling interval.
-      const normalizedIntervalMs = Math.max(pollIntervalMs, MIN_POLL_INTERVAL_MS);
+      // A small safety margin avoids scheduler jitter causing effective intervals to dip below 5 seconds.
+      const normalizedIntervalMs = Math.max(
+        pollIntervalMs,
+        MIN_POLL_INTERVAL_MS + POLL_INTERVAL_SAFETY_MARGIN_MS,
+      );
 
       if (isPositiveInteger(normalizedIntervalMs)) {
         pollTimerId = setInterval(runPollTick, normalizedIntervalMs);

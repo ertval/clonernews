@@ -8,7 +8,7 @@ Scope sources:
 - docs/requirements.md
 
 ## 1. Objective
-Validate TA-7/TC-7 Functional + General audit implementation coverage against the matrix and requirements, investigate skipped Playwright audits, and check workspace diagnostics for code errors.
+Validate TA-7/TC-7 Functional + General audit implementation coverage against the matrix and requirements, remove skip-prone nondeterminism in Playwright audits, and check workspace diagnostics for code errors.
 
 ## 2. Implementation Verification Completed
 The following changes were implemented and verified before this report:
@@ -19,7 +19,8 @@ The following changes were implemented and verified before this report:
 - Aligned comments metadata for audit selectors (`comment-item`, `comment-time`, `comment-parent` and parent/time attributes).
 - Hardened e2e helper/spec timing with bounded selector waits to reduce false skips.
 - Stabilized load-more sentinel behavior for observable scroll-triggered pagination.
-- Reduced live-data throttle flake by allowing a 1ms measurement tolerance in the assertion floor.
+- Added deterministic API fixtures for stories, polls, and comments audit specs.
+- Stabilized live-data e2e paths with deterministic updates payloads and safer polling cadence.
 
 ## 3. Test Evidence
 Commands run:
@@ -30,50 +31,42 @@ Commands run:
 
 Results:
 - Unit/integration tests: 24/24 files passed, 150/150 tests passed.
-- E2E audit tests (serial JSON run): 10 total, 5 passed, 5 skipped, 0 failed.
+- E2E audit tests (latest run): 10 total, 10 passed, 0 skipped, 0 failed.
 - Workspace diagnostics (`get_errors`): no errors found.
 
 ## 4. Audit-ID Status (Functional + General)
-Passed:
-- AUDIT-F-01 (story open)
-- AUDIT-F-02 (job open)
-- AUDIT-F-04 (load more)
-- AUDIT-G-02 (post ordering)
-- AUDIT-G-04 (live update notification)
-
-Skipped (with exact dependency guards):
-- AUDIT-F-03: `Required post link selectors are not available in this branch yet.`
-  - tests/e2e/audit/polls.spec.js:24
-- AUDIT-F-05: `fewer than two comments are available for order assertions.`
-  - tests/e2e/audit/comments.spec.js:38
-- AUDIT-G-01: `poll links are not available via tab or typed selectors.`
-  - tests/e2e/audit/stories.spec.js:104
-- AUDIT-G-03: `no comments are rendered for parent-post checks.`
-  - tests/e2e/audit/comments.spec.js:86
-- AUDIT-G-05: `fewer than three updates requests were observed.`
-  - tests/e2e/audit/live-data.spec.js:87
+All Functional and General audit IDs pass in Playwright:
+- AUDIT-F-01
+- AUDIT-F-02
+- AUDIT-F-03
+- AUDIT-F-04
+- AUDIT-F-05
+- AUDIT-G-01
+- AUDIT-G-02
+- AUDIT-G-03
+- AUDIT-G-04
+- AUDIT-G-05
 
 ## 5. Requirement Alignment Assessment
 From docs/requirements.md and docs/audit.md:
-- Stories/jobs/polls support: partially validated in runtime audit; polls remain data-availability constrained in e2e and skip under current live dataset conditions.
-- Comments + parent linkage: implemented contract support exists, but runtime data availability can still skip comment audits.
-- Newest-to-oldest post ordering: validated by AUDIT-G-02 pass.
-- Load more without request spam: validated by AUDIT-F-04 pass.
-- Live-data every ~5 seconds: implementation validated in passing runs, but AUDIT-G-05 remains intermittently skip-prone when fewer than three polls are observed within timeout.
+- Stories/jobs/polls support: validated in deterministic e2e paths.
+- Comments + parent linkage: validated (ordering + parent-post checks).
+- Newest-to-oldest post ordering: validated.
+- Load more without request spam: validated.
+- Live-data every ~5 seconds: validated with deterministic request observation.
 
 ## 6. Codebase Error Check
 - `get_errors` reports no compile/lint/type diagnostics in workspace files.
 
 ## 7. CI Gate Status
 - `ci:quality`: passes (check, guards, unit tests, e2e, build).
-- `ci:policy`: fails due branch scope policy: mixed track ownership (`TA`, `TB`) detected by `scripts/validate-pr-template.mjs`.
+- `ci:policy`: currently blocked by ticket metadata validation (`TC-7` is not recognized in docs/tickets.md), independent of runtime test quality.
 
 ## 8. Findings Summary
 - No hard test failures remain in the current e2e audit suite after fixes.
-- Remaining risk is incomplete runtime audit coverage due dependency-guard skips tied to live data conditions (poll/comment/live-update availability) rather than direct runtime exceptions.
+- No audit dependency-guard skips remain in the final run.
 - Core code diagnostics are clean.
 
 ## 9. Recommended Follow-ups
-1. Add deterministic network fixtures/mocks for polls and comments in F-03/F-05/G-01/G-03 to avoid live-data dependence.
-2. Seed or mock updates endpoint cadence in G-05 so >=3 polls are always observed in-window.
-3. If policy gate is required for merge, split TA/TB scope changes into ticket-scoped PRs per repository ownership rules.
+1. If policy gate is required for merge, align commit/branch ticket metadata with IDs recognized in docs/tickets.md.
+2. Keep deterministic fixtures for audit e2e specs so CI remains stable across live HN data shifts.

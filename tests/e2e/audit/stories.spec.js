@@ -16,6 +16,114 @@ import {
 
 const FEED_ITEM_QUERY = FEED_ITEM_SELECTORS.join(', ');
 
+const FIXTURE_IDS = Object.freeze({
+  storyPrimary: 7101,
+  storySecondary: 7102,
+  jobPrimary: 7201,
+  pollPrimary: 7301,
+});
+
+const FEED_FIXTURE_ITEMS = Object.freeze({
+  [FIXTURE_IDS.storyPrimary]: Object.freeze({
+    id: FIXTURE_IDS.storyPrimary,
+    type: 'story',
+    by: 'fixture-story-author',
+    time: 2_000_300,
+    title: 'Fixture story post',
+    descendants: 12,
+    score: 90,
+    url: 'https://example.com/story/fixture-1',
+  }),
+  [FIXTURE_IDS.storySecondary]: Object.freeze({
+    id: FIXTURE_IDS.storySecondary,
+    type: 'story',
+    by: 'fixture-story-author-2',
+    time: 2_000_100,
+    title: 'Fixture story post 2',
+    descendants: 4,
+    score: 50,
+    url: 'https://example.com/story/fixture-2',
+  }),
+  [FIXTURE_IDS.jobPrimary]: Object.freeze({
+    id: FIXTURE_IDS.jobPrimary,
+    type: 'job',
+    by: 'fixture-job-author',
+    time: 2_000_200,
+    title: 'Fixture job post',
+    score: 1,
+    text: 'Fixture job text',
+  }),
+  [FIXTURE_IDS.pollPrimary]: Object.freeze({
+    id: FIXTURE_IDS.pollPrimary,
+    type: 'poll',
+    by: 'fixture-poll-author',
+    time: 2_000_150,
+    title: 'Fixture poll post',
+    descendants: 3,
+    score: 33,
+    parts: [],
+  }),
+});
+
+const fulfillJson = (route, payload) =>
+  route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(payload),
+  });
+
+const installStoriesAuditFixture = async (page) => {
+  await page.route('**/v0/topstories.json', async (route) => {
+    await fulfillJson(route, [
+      FIXTURE_IDS.storyPrimary,
+      FIXTURE_IDS.pollPrimary,
+      FIXTURE_IDS.storySecondary,
+    ]);
+  });
+
+  await page.route('**/v0/newstories.json', async (route) => {
+    await fulfillJson(route, [FIXTURE_IDS.storyPrimary, FIXTURE_IDS.storySecondary]);
+  });
+
+  await page.route('**/v0/jobstories.json', async (route) => {
+    await fulfillJson(route, [FIXTURE_IDS.jobPrimary]);
+  });
+
+  await page.route('**/v0/askstories.json', async (route) => {
+    await fulfillJson(route, []);
+  });
+
+  await page.route('**/v0/showstories.json', async (route) => {
+    await fulfillJson(route, []);
+  });
+
+  await page.route('**/v0/item/*.json', async (route) => {
+    const match = route
+      .request()
+      .url()
+      .match(/\/item\/(\d+)\.json$/);
+
+    if (!match) {
+      await route.fallback();
+      return;
+    }
+
+    const itemId = Number(match[1]);
+    const item = FEED_FIXTURE_ITEMS[itemId];
+
+    if (!item) {
+      await route.fallback();
+      return;
+    }
+
+    await fulfillJson(route, item);
+  });
+};
+
+test.beforeEach(async ({ page }) => {
+  await installStoriesAuditFixture(page);
+});
+
 test('AUDIT-F-01 story post opens without any errors', async ({ page }) => {
   const jsErrorCollector = createJsErrorCollector(page);
 

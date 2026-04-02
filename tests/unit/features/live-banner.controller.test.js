@@ -99,7 +99,7 @@ describe('live-banner controller', () => {
     expect(pollUpdatesHarness.pollUpdates.subscribe).toHaveBeenCalledTimes(1);
     expect(view.render).toHaveBeenCalledWith(createHiddenBannerState());
 
-    await vi.advanceTimersByTimeAsync(4_999);
+    await vi.advanceTimersByTimeAsync(5_099);
 
     expect(pollUpdatesHarness.pollUpdates.poll).not.toHaveBeenCalled();
 

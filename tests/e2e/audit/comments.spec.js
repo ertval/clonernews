@@ -11,9 +11,97 @@ import {
   POST_LINK_SELECTORS,
   parseItemIdFromUrl,
   readFirstNumericSignal,
+  waitForAnySelector,
 } from './helpers.js';
 
 const COMMENT_ITEM_QUERY = COMMENT_ITEM_SELECTORS.join(', ');
+
+const COMMENTS_FIXTURE_IDS = Object.freeze({
+  storyPrimary: 9101,
+  commentPrimary: 9201,
+  commentSecondary: 9202,
+  commentNested: 9203,
+});
+
+const COMMENTS_FIXTURE_ITEMS = Object.freeze({
+  [COMMENTS_FIXTURE_IDS.storyPrimary]: Object.freeze({
+    id: COMMENTS_FIXTURE_IDS.storyPrimary,
+    type: 'story',
+    by: 'fixture-story-author',
+    time: 2_200_500,
+    title: 'Fixture story with comments',
+    descendants: 3,
+    score: 42,
+    url: 'https://example.com/story/with-comments',
+    kids: [COMMENTS_FIXTURE_IDS.commentPrimary, COMMENTS_FIXTURE_IDS.commentSecondary],
+  }),
+  [COMMENTS_FIXTURE_IDS.commentPrimary]: Object.freeze({
+    id: COMMENTS_FIXTURE_IDS.commentPrimary,
+    type: 'comment',
+    by: 'fixture-comment-author-1',
+    time: 2_200_490,
+    text: '<p>Primary comment body</p>',
+    parent: COMMENTS_FIXTURE_IDS.storyPrimary,
+    kids: [COMMENTS_FIXTURE_IDS.commentNested],
+  }),
+  [COMMENTS_FIXTURE_IDS.commentSecondary]: Object.freeze({
+    id: COMMENTS_FIXTURE_IDS.commentSecondary,
+    type: 'comment',
+    by: 'fixture-comment-author-2',
+    time: 2_200_480,
+    text: '<p>Secondary comment body</p>',
+    parent: COMMENTS_FIXTURE_IDS.storyPrimary,
+    kids: [],
+  }),
+  [COMMENTS_FIXTURE_IDS.commentNested]: Object.freeze({
+    id: COMMENTS_FIXTURE_IDS.commentNested,
+    type: 'comment',
+    by: 'fixture-comment-author-nested',
+    time: 2_200_485,
+    text: '<p>Nested comment body</p>',
+    parent: COMMENTS_FIXTURE_IDS.commentPrimary,
+    kids: [],
+  }),
+});
+
+const fulfillJson = (route, payload) =>
+  route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(payload),
+  });
+
+const installCommentsAuditFixture = async (page) => {
+  await page.route('**/v0/topstories.json', async (route) => {
+    await fulfillJson(route, [COMMENTS_FIXTURE_IDS.storyPrimary]);
+  });
+
+  await page.route('**/v0/item/*.json', async (route) => {
+    const match = route
+      .request()
+      .url()
+      .match(/\/item\/(\d+)\.json$/);
+
+    if (!match) {
+      await route.fallback();
+      return;
+    }
+
+    const itemId = Number(match[1]);
+    const item = COMMENTS_FIXTURE_ITEMS[itemId];
+
+    if (!item) {
+      await route.fallback();
+      return;
+    }
+
+    await fulfillJson(route, item);
+  });
+};
+
+test.beforeEach(async ({ page }) => {
+  await installCommentsAuditFixture(page);
+});
 
 const openCommentsPost = async (page) => {
   await page.goto('/');
@@ -31,6 +119,7 @@ test('AUDIT-F-05 comments are displayed from newest to oldest', async ({ page })
   const openResult = await openCommentsPost(page);
 
   test.skip(!openResult.ok, `AUDIT-F-05 dependency guard: ${openResult.reason}`);
+  await waitForAnySelector(page, COMMENT_ITEM_SELECTORS, { timeoutMs: 8_000, visible: false });
 
   const comments = page.locator(COMMENT_ITEM_QUERY);
   const commentCount = await comments.count();
@@ -72,6 +161,7 @@ test('AUDIT-G-03 each comment presents the correct parent post', async ({ page }
   const openResult = await openCommentsPost(page);
 
   test.skip(!openResult.ok, `AUDIT-G-03 dependency guard: ${openResult.reason}`);
+  await waitForAnySelector(page, COMMENT_ITEM_SELECTORS, { timeoutMs: 8_000, visible: false });
 
   const currentPostId = parseItemIdFromUrl(page.url());
 
