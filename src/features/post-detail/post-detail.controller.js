@@ -1,10 +1,11 @@
 /*
- * Purpose: Normalize Track A's getItem use-case output into a small story/job detail payload for the view layer.
+ * Purpose: Normalize the getItem use-case output into a small story/job/poll detail payload for the view layer.
  * Public API: createPostDetailController({ getItem }) -> { load(id) }.
  * Constraints: This module stays pure, performs no DOM work, and leaves HTML sanitization to the view.
  */
 
 /** @typedef {import('../../core/entities/item.js').HnItem} HnItem */
+import { createPollController } from '../polls/poll.controller.js';
 
 /**
  * @typedef {'invalid-item' | 'not-found' | 'unsupported-item' | 'load-error' | 'misconfigured-controller'} PostDetailLoadFailureReason
@@ -21,13 +22,13 @@
  */
 
 /**
- * @typedef {'story' | 'job'} SupportedPostDetailType
+ * @typedef {'story' | 'job' | 'poll'} SupportedPostDetailType
  */
 
 /**
- * @typedef {Object} PostDetailViewModel
+ * @typedef {Object} StoryOrJobPostDetailViewModel
  * @property {number} id
- * @property {SupportedPostDetailType} type
+ * @property {'story' | 'job'} type
  * @property {string} title
  * @property {string} author
  * @property {number | null} time
@@ -36,6 +37,37 @@
  * @property {boolean} hasUrl
  * @property {string} text
  * @property {boolean} hasText
+ */
+
+/**
+ * @typedef {Object} PollPostDetailOptionViewModel
+ * @property {number} id
+ * @property {number} position
+ * @property {string} text
+ * @property {boolean} hasText
+ * @property {number} score
+ * @property {number} voteRatio
+ * @property {number} barWidthPercent
+ */
+
+/**
+ * @typedef {Object} PollPostDetailViewModel
+ * @property {number} id
+ * @property {'poll'} type
+ * @property {string} title
+ * @property {string} author
+ * @property {number | null} time
+ * @property {string} text
+ * @property {boolean} hasText
+ * @property {number} totalVotes
+ * @property {number} optionCount
+ * @property {number} leadingScore
+ * @property {boolean} hasOptions
+ * @property {PollPostDetailOptionViewModel[]} options
+ */
+
+/**
+ * @typedef {StoryOrJobPostDetailViewModel | PollPostDetailViewModel} PostDetailViewModel
  */
 
 /**
@@ -57,8 +89,9 @@ const err = (error, reason = 'load-error') => ({ ok: false, error, reason });
 // Positive integer validation fails early so the use-case contract is consumed deliberately.
 const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
 
-// TC-3 only covers story and job detail pages, so later ticket types are rejected here on purpose.
-const isSupportedPostDetailType = (value) => value === 'story' || value === 'job';
+// Only item types with a dedicated post-detail rendering path are accepted here.
+const isSupportedPostDetailType = (value) =>
+  value === 'story' || value === 'job' || value === 'poll';
 
 // The controller recognizes Track A's stable not-found message so the UI can render a dedicated empty state.
 const isNotFoundError = (value) => /^Item \d+ was not found\.$/.test(value);
@@ -74,7 +107,7 @@ const toDisplayString = (value, fallback) =>
 /**
  * @param {HnItem & { type: SupportedPostDetailType }} item
  * @param {string} fallbackTitle
- * @returns {PostDetailViewModel}
+ * @returns {StoryOrJobPostDetailViewModel}
  */
 const toBaseViewModel = (item, fallbackTitle) => {
   const url = toOptionalString(item.url);
@@ -96,19 +129,19 @@ const toBaseViewModel = (item, fallbackTitle) => {
 
 /**
  * @param {HnItem & { type: 'story' }} item
- * @returns {PostDetailViewModel}
+ * @returns {StoryOrJobPostDetailViewModel}
  */
 const toStoryViewModel = (item) => toBaseViewModel(item, 'Untitled story');
 
 /**
  * @param {HnItem & { type: 'job' }} item
- * @returns {PostDetailViewModel}
+ * @returns {StoryOrJobPostDetailViewModel}
  */
 const toJobViewModel = (item) => toBaseViewModel(item, 'Untitled job');
 
 /**
- * @param {HnItem & { type: SupportedPostDetailType }} item
- * @returns {PostDetailViewModel}
+ * @param {HnItem & { type: 'story' | 'job' }} item
+ * @returns {StoryOrJobPostDetailViewModel}
  */
 const toViewModel = (item) => {
   if (item.type === 'story') {
@@ -134,6 +167,9 @@ export const createPostDetailController = ({ getItem } = {}) => {
     };
   }
 
+  // Poll normalization stays delegated to the poll feature so ratio math and option shaping live in one place.
+  const pollController = createPollController();
+
   return {
     // Loading remains the only public action for now so the view can stay dumb and data-driven.
     async load(id) {
@@ -153,10 +189,24 @@ export const createPostDetailController = ({ getItem } = {}) => {
       const { item, comments } = getItemResult.data;
 
       if (!isSupportedPostDetailType(item.type)) {
-        return err(
-          `Unsupported item type "${item.type}" for TC-3 post detail.`,
-          'unsupported-item',
-        );
+        return err(`Unsupported item type "${item.type}" for post detail.`, 'unsupported-item');
+      }
+
+      if (item.type === 'poll') {
+        const pollResult = pollController.load(item);
+
+        if (!pollResult.ok) {
+          return err(pollResult.error, 'load-error');
+        }
+
+        return ok({
+          item,
+          comments,
+          viewModel: {
+            ...pollResult.data.viewModel,
+            type: 'poll',
+          },
+        });
       }
 
       return ok({
