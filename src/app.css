@@ -198,8 +198,32 @@ body {
   backdrop-filter: blur(10px);
 }
 
-/* Tablet breakpoint: 768px - Adjust header and nav spacing. */
-@media (max-width: 768px) {
+/* Desktop breakpoint: 1440px and larger - Maximize spacing and visual hierarchy. */
+@media (min-width: 1440px) {
+  .app-header {
+    gap: var(--space-lg);
+    padding: var(--space-lg);
+  }
+
+  .app-header__brand {
+    font-size: 1.4rem;
+  }
+
+  .app-header__nav {
+    gap: var(--space-lg);
+  }
+
+  .app-header__nav-link {
+    font-size: 0.95rem;
+  }
+
+  .boot-screen {
+    width: min(80rem, 100%);
+  }
+}
+
+/* Tablet breakpoint: 768px to 1439px - Adjust header and nav spacing. */
+@media (max-width: 1439px) and (min-width: 768px) {
   .app-header {
     gap: var(--space-md);
     padding: var(--space-md);
@@ -218,8 +242,8 @@ body {
   }
 }
 
-/* Mobile breakpoint: 375px - Stack vertically and hide nav labels. */
-@media (max-width: 640px) {
+/* Mobile breakpoint: 375px to 767px - Stack vertically and compact layout. */
+@media (max-width: 767px) {
   .app-header {
     flex-direction: column;
     gap: var(--space-sm);
@@ -243,5 +267,10 @@ body {
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid var(--color-border);
+  }
+
+  .boot-screen {
+    width: min(90vw, calc(100% - 1rem));
+    padding: 2rem 0;
   }
 }
