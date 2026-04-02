@@ -1,9 +1,10 @@
 /*
  * Purpose: Validate PR body content against required sections and checked checklist items.
  * Public API: Command-line script used by `npm run ci:policy` in CI and local pre-PR checks.
- * Notes: In local runs, pass `--file <path>` pointing to a markdown file containing the PR body.
+ * Notes: CI validates the PR body from event payload, while local runs can use branch commit metadata as fallback.
  */
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -21,14 +22,15 @@ const REQUIRED_SECTIONS = Object.freeze([
 const REQUIRED_CHECKBOXES = Object.freeze([
   'I read AGENTS.md and the agentic workflow guide.',
   'I ran npm run ci:quality locally.',
-  'I ran npm run ci:policy against a PR body file in docs/pr-messages/.',
+  'I ran npm run ci:policy locally.',
+  'I verified my branch commits reference at least one ticket ID from docs/tickets.md.',
+  'I confirmed changed files stay within the declared ticket track ownership scope.',
   'I ran the applicable local checks for this change.',
   'I listed the audit IDs affected by this change.',
   'I checked security sinks and trust boundaries.',
   'I checked architecture boundaries.',
   'I checked dependency and lockfile impact.',
   'I requested human review.',
-  'I stored this PR body under docs/pr-messages/.',
 ]);
 
 const REQUIRED_LAYER_CHECKBOXES = Object.freeze([
@@ -39,34 +41,315 @@ const REQUIRED_LAYER_CHECKBOXES = Object.freeze([
   'Live-data polling respects 5-second throttle minimum.',
 ]);
 
+const TICKET_ID_PATTERN = /\b(?:T0|TA|TB|TC)-\d+\b/gi;
+
+const GENERIC_ALLOWED_PATHS = Object.freeze([
+  '.gitea/workflows/',
+  '.github/workflows/',
+  '.github/pull_request_template.md',
+  '.gitignore',
+  'AGENTS.md',
+  'README.md',
+  'biome.json',
+  'docs/',
+  'index.html',
+  'package.json',
+  'package-lock.json',
+  'playwright.config.js',
+  'scripts/',
+  'vite.config.js',
+]);
+
+const TRACK_OWNERSHIP_BY_TRACK = Object.freeze({
+  T0: Object.freeze({
+    owner: 'Shared',
+    allowedPaths: Object.freeze([
+      '.gitea/workflows/',
+      '.github/workflows/',
+      'index.html',
+      'public/',
+      'src/',
+      'tests/',
+    ]),
+  }),
+  TA: Object.freeze({
+    owner: 'Dev 1',
+    allowedPaths: Object.freeze([
+      '.gitea/workflows/',
+      '.github/workflows/',
+      'src/core/',
+      'src/infra/hn-api-adapter.js',
+      'tests/',
+      'vite.config.js',
+    ]),
+  }),
+  TB: Object.freeze({
+    owner: 'Dev 2',
+    allowedPaths: Object.freeze([
+      'index.html',
+      'public/',
+      'src/app.css',
+      'src/features/feed/',
+      'src/main.js',
+      'src/shared/',
+      'src/styles/',
+    ]),
+  }),
+  TC: Object.freeze({
+    owner: 'Dev 3',
+    allowedPaths: Object.freeze([
+      'src/features/comments/',
+      'src/features/live-banner/',
+      'src/features/polls/',
+      'src/features/post-detail/',
+      'src/infra/cache-adapter.js',
+      'src/infra/throttle.js',
+    ]),
+  }),
+});
+
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const parseFileArgument = (argv) => {
+const normalizePath = (filePath) =>
+  filePath.replaceAll('\\\\', '/').replace(/^\.\//, '').replace(/^\/+/, '').trim();
+
+const parseOptionArgument = (argv, optionName) => {
+  const assignmentPrefix = `${optionName}=`;
+
   for (let index = 2; index < argv.length; index += 1) {
     const token = argv[index];
 
-    if (token === '--file') {
-      const filePath = argv[index + 1];
+    if (token === optionName) {
+      const value = argv[index + 1];
 
-      if (!filePath) {
-        throw new Error('Expected a file path after --file.');
+      if (!value) {
+        throw new Error(`Expected a value after ${optionName}.`);
       }
 
-      return filePath;
+      return value;
     }
 
-    if (token.startsWith('--file=')) {
-      const filePath = token.slice('--file='.length);
+    if (token.startsWith(assignmentPrefix)) {
+      const value = token.slice(assignmentPrefix.length);
 
-      if (filePath.length === 0) {
-        throw new Error('Expected a non-empty file path for --file option.');
+      if (value.length === 0) {
+        throw new Error(`Expected a non-empty value for ${optionName} option.`);
       }
 
-      return filePath;
+      return value;
     }
   }
 
   return undefined;
+};
+
+const runGit = (gitArguments, { allowFailure = false } = {}) => {
+  const result = spawnSync('git', gitArguments, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  if (result.status === 0) {
+    return result.stdout.trim();
+  }
+
+  if (allowFailure) {
+    return undefined;
+  }
+
+  const gitErrorOutput = (result.stderr || result.stdout || 'Unknown git error').trim();
+  throw new Error(`Git command failed: git ${gitArguments.join(' ')}\n${gitErrorOutput}`);
+};
+
+const hasRef = (reference) =>
+  Boolean(
+    runGit(['rev-parse', '--verify', '--quiet', `${reference}^{commit}`], { allowFailure: true }),
+  );
+
+const resolveBaseReference = (argv) => {
+  const cliBaseReference = parseOptionArgument(argv, '--base');
+  const candidateReferences = [
+    cliBaseReference,
+    process.env.GITHUB_BASE_REF,
+    process.env.GITEA_BASE_REF,
+    process.env.BASE_REF,
+    'origin/main',
+    'origin/master',
+    'main',
+    'master',
+  ];
+
+  for (const reference of candidateReferences) {
+    if (!reference) {
+      continue;
+    }
+
+    if (hasRef(reference)) {
+      return reference;
+    }
+  }
+
+  return undefined;
+};
+
+const resolveCommitRange = (argv) => {
+  const baseReference = resolveBaseReference(argv);
+
+  if (baseReference) {
+    const mergeBase = runGit(['merge-base', 'HEAD', baseReference], { allowFailure: true });
+
+    if (mergeBase) {
+      return {
+        baseReference,
+        range: `${mergeBase}..HEAD`,
+      };
+    }
+  }
+
+  if (hasRef('HEAD~1')) {
+    return {
+      baseReference: 'HEAD~1',
+      range: 'HEAD~1..HEAD',
+    };
+  }
+
+  return {
+    baseReference: 'HEAD',
+    range: 'HEAD',
+  };
+};
+
+const extractTicketIds = (text) => {
+  const ids = text.match(TICKET_ID_PATTERN) ?? [];
+  return [...new Set(ids.map((id) => id.toUpperCase()))].toSorted();
+};
+
+const extractTrackKey = (ticketId) => ticketId.split('-')[0];
+
+const loadKnownTicketIds = () => {
+  const ticketFilePath = 'docs/tickets.md';
+
+  if (!existsSync(ticketFilePath)) {
+    throw new Error('Unable to validate ticket IDs because docs/tickets.md was not found.');
+  }
+
+  const ticketFileContent = readFileSync(ticketFilePath, 'utf8');
+  const listedTicketIds = ticketFileContent.match(/\*\*((?:T0|TA|TB|TC)-\d+):?\*\*/g) ?? [];
+  const normalizedIds = listedTicketIds.map((token) =>
+    token.replaceAll('*', '').replace(/:$/, '').toUpperCase(),
+  );
+
+  return new Set(normalizedIds);
+};
+
+const pathMatchesScope = (relativeFilePath, scopePath) =>
+  scopePath.endsWith('/') ? relativeFilePath.startsWith(scopePath) : relativeFilePath === scopePath;
+
+const loadChangedFiles = (range) => {
+  const diffOutput = runGit(['diff', '--name-only', '--diff-filter=ACDMRTUXB', range], {
+    allowFailure: true,
+  });
+
+  const rawPaths =
+    diffOutput && diffOutput.length > 0
+      ? diffOutput.split(/\r?\n/)
+      : (runGit(['show', '--pretty=', '--name-only', 'HEAD'], { allowFailure: true }) ?? '').split(
+          /\r?\n/,
+        );
+
+  return [...new Set(rawPaths.map(normalizePath).filter(Boolean))];
+};
+
+const resolveTrackOwnership = (ticketIds) => {
+  const trackKeys = [...new Set(ticketIds.map(extractTrackKey))].toSorted();
+  const unknownTracks = trackKeys.filter((trackKey) => !TRACK_OWNERSHIP_BY_TRACK[trackKey]);
+
+  if (unknownTracks.length > 0) {
+    throw new Error(
+      `Unsupported ticket track(s) found: ${unknownTracks.join(', ')}. Update TRACK_OWNERSHIP_BY_TRACK in scripts/validate-pr-template.mjs.`,
+    );
+  }
+
+  const featureTracks = trackKeys.filter((trackKey) => trackKey !== 'T0');
+
+  if (featureTracks.length > 1) {
+    throw new Error(
+      [
+        `Mixed feature tracks detected in branch context: ${featureTracks.join(', ')}.`,
+        'A PR must stay focused on one feature track owner scope at a time (T0 may be combined as shared scope).',
+      ].join('\n'),
+    );
+  }
+
+  return trackKeys.map((trackKey) => ({
+    track: trackKey,
+    owner: TRACK_OWNERSHIP_BY_TRACK[trackKey].owner,
+    allowedPaths: TRACK_OWNERSHIP_BY_TRACK[trackKey].allowedPaths,
+  }));
+};
+
+const validateTicketAssociationAndScope = (argv) => {
+  const { baseReference, range } = resolveCommitRange(argv);
+  const branchName = runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { allowFailure: true }) ?? '';
+  const commitMessages = runGit(['log', '--format=%B', range], { allowFailure: true }) ?? '';
+
+  const ticketIds = extractTicketIds(`${branchName}\n${commitMessages}`);
+
+  if (ticketIds.length === 0) {
+    throw new Error(
+      [
+        'No ticket ID found in current branch name or commit messages.',
+        'Include at least one ID from docs/tickets.md (for example: TA-7) in the branch name or commit message.',
+      ].join('\n'),
+    );
+  }
+
+  const knownTicketIds = loadKnownTicketIds();
+  const unknownTicketIds = ticketIds.filter((ticketId) => !knownTicketIds.has(ticketId));
+
+  if (unknownTicketIds.length > 0) {
+    throw new Error(
+      `Unknown ticket IDs found in branch context: ${unknownTicketIds.join(', ')}. Update docs/tickets.md or fix commit metadata.`,
+    );
+  }
+
+  const ownershipScopes = resolveTrackOwnership(ticketIds);
+  const ownershipLabels = ownershipScopes.map(
+    ({ track, owner }) => `${track} (${owner})`,
+  );
+
+  const allowedPaths = [
+    ...new Set([
+      ...GENERIC_ALLOWED_PATHS,
+      ...ownershipScopes.flatMap(({ allowedPaths: trackAllowedPaths }) => trackAllowedPaths),
+    ]),
+  ];
+  const changedFiles = loadChangedFiles(range);
+
+  const outOfScopeFiles = changedFiles.filter(
+    (relativeFilePath) =>
+      !allowedPaths.some((scopePath) => pathMatchesScope(relativeFilePath, scopePath)),
+  );
+
+  if (outOfScopeFiles.length > 0) {
+    throw new Error(
+      [
+        `Changed files do not match the declared ticket scope for ${ticketIds.join(', ')}.`,
+        `Track ownership scope: ${ownershipLabels.join(', ')}.`,
+        `Base reference: ${baseReference}.`,
+        `Out-of-scope files: ${outOfScopeFiles.join(', ')}`,
+      ].join('\n'),
+    );
+  }
+
+  console.log(
+    `Ticket association and scope checks passed (tickets: ${ticketIds.join(', ')}, ownership: ${ownershipLabels.join(', ')}, base: ${baseReference}).`,
+  );
+};
+
+const parseFileArgument = (argv) => {
+  const filePath = parseOptionArgument(argv, '--file');
+  return filePath ? normalizePath(filePath) : undefined;
 };
 
 const resolveEventPath = () =>
@@ -108,9 +391,7 @@ const resolveBodySource = (argv) => {
     };
   }
 
-  throw new Error(
-    'Missing PR body source. Use --file <path> locally, or rely on GITHUB_EVENT_PATH/GITEA_EVENT_PATH in CI.',
-  );
+  return undefined;
 };
 
 const findMissingSections = (body) =>
@@ -129,28 +410,35 @@ const findMissingCheckedItems = (body, labels) =>
   });
 
 const source = resolveBodySource(process.argv);
-const missingSections = findMissingSections(source.body);
-const missingChecks = findMissingCheckedItems(source.body, REQUIRED_CHECKBOXES);
-const missingLayerChecks = findMissingCheckedItems(source.body, REQUIRED_LAYER_CHECKBOXES);
 
-if (missingSections.length > 0 || missingChecks.length > 0 || missingLayerChecks.length > 0) {
-  const reportLines = [];
+if (source) {
+  const missingSections = findMissingSections(source.body);
+  const missingChecks = findMissingCheckedItems(source.body, REQUIRED_CHECKBOXES);
+  const missingLayerChecks = findMissingCheckedItems(source.body, REQUIRED_LAYER_CHECKBOXES);
 
-  if (missingSections.length > 0) {
-    reportLines.push(`Missing required PR sections: ${missingSections.join(', ')}`);
+  if (missingSections.length > 0 || missingChecks.length > 0 || missingLayerChecks.length > 0) {
+    const reportLines = [];
+
+    if (missingSections.length > 0) {
+      reportLines.push(`Missing required PR sections: ${missingSections.join(', ')}`);
+    }
+
+    if (missingChecks.length > 0) {
+      reportLines.push(`Missing required checklist items: ${missingChecks.join(', ')}`);
+    }
+
+    if (missingLayerChecks.length > 0) {
+      reportLines.push(
+        `Missing required layer-boundary checklist items: ${missingLayerChecks.join(', ')}`,
+      );
+    }
+
+    throw new Error(reportLines.join('\n'));
   }
 
-  if (missingChecks.length > 0) {
-    reportLines.push(`Missing required checklist items: ${missingChecks.join(', ')}`);
-  }
-
-  if (missingLayerChecks.length > 0) {
-    reportLines.push(
-      `Missing required layer-boundary checklist items: ${missingLayerChecks.join(', ')}`,
-    );
-  }
-
-  throw new Error(reportLines.join('\n'));
+  console.log(`PR template validation passed (${source.sourceLabel}).`);
+} else {
+  console.log('No PR body source detected; skipping PR template section/checklist validation.');
 }
 
-console.log(`PR template validation passed (${source.sourceLabel}).`);
+validateTicketAssociationAndScope(process.argv);

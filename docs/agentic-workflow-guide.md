@@ -104,7 +104,8 @@ A PR is not ready until the following are true.
 ### Required checks
 
 - Full quality gate passes locally (`npm run ci:quality`).
-- PR policy gate passes locally against the draft PR body (`npm run ci:policy -- --file docs/pr-messages/<name>.md`).
+- PR policy gate passes locally (`npm run ci:policy`).
+- Branch name or commit messages include at least one ticket ID from `docs/tickets.md` (for example, `TA-7`).
 - Audit-related e2e coverage exists for any affected audit question.
 - The diff does not introduce forbidden APIs or unsafe DOM patterns.
 - The change respects layer boundaries (`src/core/` has no DOM, `src/infra/` has no DOM).
@@ -274,7 +275,7 @@ Use repository automation to block unsafe or incomplete PRs before merge.
 ### How to use it
 
 - Keep the PR template filled out.
-- Store each PR body under `docs/pr-messages/` and validate it locally with `npm run ci:policy -- --file ...` before opening the PR.
+- Ensure branch commits include the ticket ID and validate locally with `npm run ci:policy` before opening the PR.
 - Treat a green gate as the minimum for review readiness, not the finish line.
 - If the gate fails, fix the root cause in the same branch before asking for another review.
 
@@ -283,10 +284,10 @@ Use repository automation to block unsafe or incomplete PRs before merge.
 Use this sequence for every branch before requesting review:
 
 1. Commit your code changes.
-2. Draft or update the PR message in `docs/pr-messages/<name>.md` using the repository PR template sections.
+2. Ensure your branch name or at least one commit message includes a valid ticket ID from `docs/tickets.md`.
 3. Run `npm run ci:quality` and wait for all checks to pass.
-4. Run `npm run ci:policy -- --file docs/pr-messages/<name>.md` and ensure it passes.
-5. Copy the validated PR message into the PR description and request human review.
+4. Run `npm run ci:policy` and ensure it passes.
+5. Fill the PR description using `.github/pull_request_template.md` and request human review.
 
 If any step fails, fix the issue in the same branch and rerun both commands before opening or updating the PR.
 
