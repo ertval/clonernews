@@ -4,6 +4,7 @@
  * Constraints: This module owns only DOM creation and event wiring, accepts simple render state, and contains no polling or app-shell logic.
  */
 
+import './live-banner.css';
 import { createElement, setText } from '../../shared/dom-helpers.js';
 
 // Stable test IDs define the public DOM contract for unit tests and later integration coverage.
