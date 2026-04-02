@@ -324,9 +324,7 @@ const validateTicketAssociationAndScope = (argv, branchName) => {
     ownershipScopes = resolveTrackOwnership(ticketIds);
   }
 
-  const ownershipLabels = ownershipScopes.map(
-    ({ track, owner }) => `${track} (${owner})`,
-  );
+  const ownershipLabels = ownershipScopes.map(({ track, owner }) => `${track} (${owner})`);
 
   const allowedPaths = [
     ...new Set([
