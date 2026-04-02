@@ -113,6 +113,14 @@
   font-weight: 700;
 }
 
+/* Parent labels make reply targeting explicit for audits while staying visually secondary to author identity. */
+.comments-tree__parent {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
 /* Relative-time labels stay quieter so they support the author label instead of competing with it. */
 .comments-tree__time {
   color: var(--color-text-muted);

@@ -1,15 +1,14 @@
 // @vitest-environment node
 
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 // These tests execute the policy script in temporary git repos so branch-specific behavior is checked end to end.
 // Public API under test: scripts/validate-pr-template.mjs command-line behavior.
 // Constraints: keep the repos tiny and deterministic so the script sees real git metadata without depending on the workspace state.
 import { describe, expect, it } from 'vitest';
-
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
 
 const validateScriptPath = fileURLToPath(
   new URL('../../../scripts/validate-pr-template.mjs', import.meta.url),
@@ -166,6 +165,26 @@ describe('validate-pr-template policy script', () => {
     try {
       const result = runPolicyScript(repoDir, ['--file', 'pr.md']);
       expectFailure(result, /No ticket ID found/i);
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it('accepts a feature branch with ticket metadata in commits even when no PR body source exists', () => {
+    const repoDir = createRepo({
+      branchName: 'feature/no-ticket-in-branch',
+      files: {
+        'docs/tickets.md': '- [ ] **TA-7:** Inferred ticket test\n',
+        'src/core/inferred-ticket.js': 'export const inferredTicket = true;\n',
+      },
+      commitMessage: 'feat(TA-7): infer ticket from commit metadata',
+    });
+
+    try {
+      const result = runPolicyScript(repoDir);
+      expectSuccess(result);
+      expect(result.stdout).toMatch(/skipping PR template section\/checklist validation/i);
+      expect(result.stdout).toMatch(/Ticket association and scope checks passed/i);
     } finally {
       rmSync(repoDir, { recursive: true, force: true });
     }
