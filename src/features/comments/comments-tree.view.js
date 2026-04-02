@@ -25,6 +25,7 @@ export const COMMENTS_TREE_TEST_IDS = Object.freeze({
   list: 'comments-tree-list',
   comment: 'comments-tree-comment',
   author: 'comments-tree-author',
+  parent: 'comments-tree-parent',
   time: 'comments-tree-time',
   body: 'comments-tree-body',
 });
@@ -45,6 +46,24 @@ const toDisplayTime = (value) =>
 
 // Integer guards keep data attributes and CSS depth variables clean and intentional.
 const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
+
+// Numeric fallback keeps local sorting stable when upstream data is partially missing.
+const toSortableTime = (value) => (Number.isInteger(value) ? value : 0);
+
+// Numeric fallback keeps same-time comments deterministic so the list never flickers between renders.
+const toSortableId = (value) => (isPositiveInteger(value) ? value : 0);
+
+// Newest-first ordering is enforced locally as defense-in-depth even though core currently provides sorted trees.
+const sortNodesNewestFirst = (nodes) =>
+  nodes.toSorted((leftNode, rightNode) => {
+    const timeDelta = toSortableTime(rightNode?.item?.time) - toSortableTime(leftNode?.item?.time);
+
+    if (timeDelta !== 0) {
+      return timeDelta;
+    }
+
+    return toSortableId(rightNode?.item?.id) - toSortableId(leftNode?.item?.id);
+  });
 
 // Comment bodies only render sanitized HTML when the upstream text field actually contains content.
 const hasRenderableCommentText = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -74,8 +93,8 @@ const renderSanitizedBody = (element, value) => {
 const createCommentNode = (node, depth) => {
   // Tree traversal accepts only the existing Track A node shape and falls back safely when partial data appears.
   const commentItem = node?.item ?? null;
-  // Children are consumed in the provided order so TC-4 does not re-sort the upstream tree.
-  const childNodes = Array.isArray(node?.comments) ? node.comments : [];
+  // Child comments are sorted defensively so each depth level always renders newest-first.
+  const childNodes = sortNodesNewestFirst(Array.isArray(node?.comments) ? node.comments : []);
   // Positive depth values power both test assertions and indentation styling.
   const normalizedDepth = Number.isInteger(depth) && depth >= 0 ? depth : 0;
   // Stable integer IDs are surfaced for audit assertions without creating a new data contract.
@@ -113,6 +132,15 @@ const createCommentNode = (node, depth) => {
     text: toDisplayAuthor(commentItem?.by),
     attributes: {
       'data-testid': COMMENTS_TREE_TEST_IDS.author,
+    },
+  });
+
+  // Parent references stay visible so audit checks can confirm each comment points to the expected parent item.
+  const parent = createElement('span', {
+    className: 'comments-tree__parent',
+    text: parentId !== undefined ? `Reply to #${parentId}` : 'Reply target unavailable',
+    attributes: {
+      'data-testid': COMMENTS_TREE_TEST_IDS.parent,
     },
   });
 
@@ -159,7 +187,7 @@ const createCommentNode = (node, depth) => {
   setVisibility(childList, childNodes.length > 0);
 
   // Static assembly keeps the rendered order obvious and avoids later mutation branches.
-  commentHeader.append(author, time);
+  commentHeader.append(author, parent, time);
   commentArticle.append(commentHeader, body, childList);
   commentNode.append(commentArticle);
 
@@ -225,11 +253,14 @@ export const createCommentsTreeView = () => {
         return;
       }
 
+      // Top-level comments are sorted defensively so the section always displays newest threads first.
+      const sortedComments = sortNodesNewestFirst(comments);
+
       // Top-level comments are appended through a fragment so large trees render efficiently.
       const listFragment = document.createDocumentFragment();
 
       // Each top-level node starts at depth zero so nested indentation remains predictable.
-      for (const commentNode of comments) {
+      for (const commentNode of sortedComments) {
         listFragment.append(createCommentNode(commentNode, 0));
       }
 
