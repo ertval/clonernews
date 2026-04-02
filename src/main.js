@@ -1,6 +1,9 @@
 import './app.css';
 
 import { createGetItemUseCase } from './core/use-cases/get-item.js';
+import { createPollUpdatesUseCase } from './core/use-cases/poll-updates.js';
+import { createLiveBannerController } from './features/live-banner/live-banner.controller.js';
+import { createLiveBannerView } from './features/live-banner/live-banner.view.js';
 import { createPostDetailController } from './features/post-detail/post-detail.controller.js';
 import {
   createLoadingPostDetailState,
@@ -29,12 +32,23 @@ const createDefaultPostDetailController = () =>
     }),
   });
 
+// Live polling stays behind a core use-case so shell code consumes only explicit Result-driven contracts.
+const createDefaultPollUpdates = () =>
+  createPollUpdatesUseCase({
+    api: createHnApiAdapter(),
+  });
+
+const ok = (data) => ({ ok: true, data });
+
 /**
  * @param {{
  *   root?: HTMLElement | null,
  *   router?: ReturnType<typeof createHashRouter>,
  *   postDetailController?: { load(id: number): Promise<{ ok: true, data: object } | { ok: false, error: string, reason?: string }> },
+ *   pollUpdates?: { poll(): Promise<{ ok: true, data: object } | { ok: false, error: string }>, subscribe(callback: (payload: object) => void): () => void },
  *   createPostDetailViewImpl?: typeof createPostDetailView,
+ *   createLiveBannerViewImpl?: typeof createLiveBannerView,
+ *   createLiveBannerControllerImpl?: typeof createLiveBannerController,
  * }=} dependencies
  * @returns {{ start(): void, stop(): void }}
  */
@@ -43,6 +57,9 @@ export const createApp = ({
   router = createHashRouter(),
   postDetailController = createDefaultPostDetailController(),
   createPostDetailViewImpl = createPostDetailView,
+  pollUpdates = createDefaultPollUpdates(),
+  createLiveBannerViewImpl = createLiveBannerView,
+  createLiveBannerControllerImpl = createLiveBannerController,
 } = {}) => {
   // Missing roots are tolerated so tests and partial shells can import the module without crashing.
   if (!isHtmlElement(root)) {
@@ -55,13 +72,49 @@ export const createApp = ({
   // The initial shell doubles as the temporary feed route until Track B replaces it with the real feed UI.
   const feedPlaceholderTemplate = cloneDomNode(getFirstElementChild(root));
   let currentView = null;
+  let currentLiveBannerView = null;
+  let currentLiveBannerController = null;
   let unsubscribeRoute = null;
   let activeRouteToken = 0;
 
+  // The refresh callback currently only acknowledges updates because feed-data hydration stays owned by Track B.
+  const refreshFeed = async () => ok(undefined);
+
+  // Banner teardown is centralized so route transitions never leak timers or button listeners.
+  const clearLiveBanner = () => {
+    currentLiveBannerController?.unmount?.();
+    currentLiveBannerController = null;
+    currentLiveBannerView?.destroy?.();
+    currentLiveBannerView = null;
+  };
+
   // Active feature views own listeners, so they are destroyed before route content is replaced.
   const clearCurrentView = () => {
+    clearLiveBanner();
     currentView?.destroy?.();
     currentView = null;
+  };
+
+  // Banner wiring stays scoped to feed rendering so detail routes do not keep polling in the background.
+  const createFeedBanner = () => {
+    let bannerControllerRef = null;
+
+    const bannerView = createLiveBannerViewImpl({
+      onRefresh: () => {
+        void bannerControllerRef?.refresh();
+      },
+    });
+
+    bannerControllerRef = createLiveBannerControllerImpl({
+      pollUpdates,
+      view: bannerView,
+      onRefresh: refreshFeed,
+    });
+
+    return {
+      view: bannerView,
+      controller: bannerControllerRef,
+    };
   };
 
   // Feed rendering is intentionally tiny because Track B still owns the final feed shell and state restoration.
@@ -70,12 +123,17 @@ export const createApp = ({
     clearCurrentView();
     setDocumentTitle(APP_TITLE);
 
+    const feedBanner = createFeedBanner();
+    currentLiveBannerView = feedBanner.view;
+    currentLiveBannerController = feedBanner.controller;
+
+    replaceElementChildren(root, feedBanner.view.element);
+
     if (feedPlaceholderTemplate !== null) {
-      replaceElementChildren(root, cloneDomNode(feedPlaceholderTemplate));
-      return;
+      root.append(cloneDomNode(feedPlaceholderTemplate));
     }
 
-    replaceElementChildren(root);
+    feedBanner.controller.mount();
   };
 
   // Item rendering mounts the feature skeleton immediately, then hydrates it once the controller resolves.
