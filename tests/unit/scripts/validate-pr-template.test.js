@@ -171,6 +171,26 @@ describe('validate-pr-template policy script', () => {
     }
   });
 
+  it('accepts a feature branch with ticket metadata in commits even when no PR body source exists', () => {
+    const repoDir = createRepo({
+      branchName: 'feature/no-ticket-in-branch',
+      files: {
+        'docs/tickets.md': '- [ ] **TA-7:** Inferred ticket test\n',
+        'src/core/inferred-ticket.js': 'export const inferredTicket = true;\n',
+      },
+      commitMessage: 'feat(TA-7): infer ticket from commit metadata',
+    });
+
+    try {
+      const result = runPolicyScript(repoDir);
+      expectSuccess(result);
+      expect(result.stdout).toMatch(/skipping PR template section\/checklist validation/i);
+      expect(result.stdout).toMatch(/Ticket association and scope checks passed/i);
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
   it('keeps the default branch scope bounded to the shared ticket track', () => {
     const repoDir = createRepo({
       branchName: 'main',
