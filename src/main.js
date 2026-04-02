@@ -96,12 +96,8 @@ export const createApp = ({
 
   // Route teardown stays centralized so feed, detail, and banner cleanup always happen together.
   const clearCurrentRoute = () => {
-    if (currentView === null) {
-      return;
-    }
-
-    currentView.destroy?.();
-    currentView.unmount?.();
+    currentView?.destroy?.();
+    currentView?.unmount?.();
     currentView = null;
     replaceElementChildren(featureContainer);
   };

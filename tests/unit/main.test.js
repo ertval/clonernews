@@ -228,6 +228,7 @@ describe('main app route wiring', () => {
     expect(liveBannerHarness.createLiveBannerControllerImpl).toHaveBeenCalledTimes(1);
     expect(liveBannerHarness.mount).toHaveBeenCalledTimes(1);
     expect(featureContainer.querySelector('[data-testid="app-feed-route"]')).not.toBeNull();
+    expect(featureContainer.querySelector('[data-testid="app-feed-banner"]')).not.toBeNull();
     expect(featureContainer.querySelector('[data-testid="feed-view"]')).not.toBeNull();
     expect(featureContainer.querySelector('[data-testid="live-banner"]')).not.toBeNull();
 
@@ -295,6 +296,7 @@ describe('main app route wiring', () => {
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(feedHarness.mount).toHaveBeenCalledTimes(1);
     expect(liveBannerHarness.mount).toHaveBeenCalledTimes(1);
+    expect(featureContainer.querySelector('[data-testid="app-feed-route"]')).not.toBeNull();
     expect(featureContainer.querySelector('[data-testid="feed-view"]')).not.toBeNull();
     expect(featureContainer.querySelector('[data-testid="live-banner"]')).not.toBeNull();
 
