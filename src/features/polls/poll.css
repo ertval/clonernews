@@ -19,6 +19,11 @@
   animation: fade-in-up 420ms ease both;
 }
 
+/* Hidden poll placeholders must stay out of layout until the detail view explicitly renders a poll. */
+.poll[hidden] {
+  display: none;
+}
+
 /* A soft amber bloom stops the poll from reading like a default analytics widget. */
 .poll::before {
   content: "";
