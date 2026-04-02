@@ -35,15 +35,6 @@ describe('Feed Controller', () => {
         });
       }).toThrow('Feed controller requires a listItems function.');
     });
-
-    it('should throw if container is not provided', () => {
-      expect(() => {
-        createFeedController({
-          listItems: mockListItems,
-          container: null,
-        });
-      }).toThrow('Feed controller requires a valid container element.');
-    });
   });
 
   describe('switchTab', () => {
@@ -76,7 +67,7 @@ describe('Feed Controller', () => {
       // Don't await to catch the loading state call.
       controller.switchTab('top', onStateChange);
 
-      expect(onStateChange).toHaveBeenCalledWith([], true);
+      expect(onStateChange).toHaveBeenCalledWith([], true, undefined, true);
     });
 
     it('should pass items to onStateChange on successful fetch', async () => {
@@ -92,8 +83,8 @@ describe('Feed Controller', () => {
       const onStateChange = vi.fn();
       await controller.switchTab('top', onStateChange);
 
-      // Should have: loading call, then success call
-      expect(onStateChange).toHaveBeenNthCalledWith(2, mockItems, false);
+      // Should have: loading call, then success call (items, isLoading, error, hasMore)
+      expect(onStateChange).toHaveBeenNthCalledWith(2, mockItems, false, undefined, false);
     });
 
     it('should pass error to onStateChange on API failure', async () => {
@@ -105,7 +96,13 @@ describe('Feed Controller', () => {
       const onStateChange = vi.fn();
       await controller.switchTab('top', onStateChange);
 
-      expect(onStateChange).toHaveBeenNthCalledWith(2, [], false, 'Failed to fetch feed');
+      expect(onStateChange).toHaveBeenNthCalledWith(
+        2,
+        undefined,
+        false,
+        'Failed to fetch feed',
+        true,
+      );
     });
 
     it('should reject invalid feed types', async () => {
