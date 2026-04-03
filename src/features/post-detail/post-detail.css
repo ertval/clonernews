@@ -308,6 +308,47 @@
   border-radius: calc(var(--radius-sm) - 0.15rem);
 }
 
+/* Floating action keeps long-scroll detail pages ergonomically aligned with the feed experience. */
+.post-detail__scroll-top-button {
+  position: fixed;
+  right: clamp(0.85rem, 1.8vw, 1.35rem);
+  bottom: calc(3.15rem + env(safe-area-inset-bottom, 0px));
+  z-index: 120;
+  display: inline-flex;
+  min-height: 2.45rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 0.88rem;
+  border: 1px solid rgba(255, 180, 92, 0.36);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-surface-strong), rgba(255, 180, 92, 0.18));
+  color: var(--color-text-strong);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(10px);
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.post-detail__scroll-top-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 180, 92, 0.5);
+  background: color-mix(in oklab, var(--color-surface-strong), rgba(255, 180, 92, 0.26));
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.32);
+}
+
+.post-detail__scroll-top-button:focus-visible {
+  outline: 2px solid rgba(255, 180, 92, 0.78);
+  outline-offset: 3px;
+}
+
 /* Light mode lowers surface opacity and shadows so cards stay crisp on bright backgrounds. */
 @media (prefers-color-scheme: light) {
   .post-detail::before {
@@ -344,6 +385,17 @@
 
   .post-detail__loading-indicator--done .post-detail__loading-dot {
     background: rgba(22, 163, 74, 0.9);
+  }
+
+  .post-detail__scroll-top-button {
+    border-color: rgba(217, 119, 6, 0.3);
+    background: color-mix(in oklab, var(--color-surface-strong), rgba(217, 119, 6, 0.16));
+  }
+
+  .post-detail__scroll-top-button:hover {
+    border-color: rgba(217, 119, 6, 0.42);
+    background: color-mix(in oklab, var(--color-surface-strong), rgba(217, 119, 6, 0.24));
+    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.16);
   }
 }
 

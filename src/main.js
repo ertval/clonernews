@@ -295,74 +295,40 @@ export const createApp = ({
       initialPendingUpdateIds: [...pendingLiveUpdateItemIds],
       initialPendingSinceMs: pendingLiveUpdateSinceMs,
       onRefresh: async () => {
-        const updatedItemIds = [...pendingLiveUpdateItemIds];
-        const markerReplay = refreshMarkersByFeedType.get('new');
-        let refreshSnapshot;
-
-        // Refresh is always anchored to New so updated ids consistently surface at the top of the New stream.
-        if (typeof feedView.refreshActiveTab === 'function' && activeFeedType === 'new') {
-          refreshSnapshot = await feedView.refreshActiveTab(updatedItemIds);
-        } else {
-          refreshSnapshot = await selectFeedTab('new', {
-            isLiveRefresh: true,
-            updatedItemIds,
-            previousItemIds: Array.isArray(markerReplay?.previousItemIds)
-              ? markerReplay.previousItemIds
-              : [],
-          });
-        }
-
-        activeFeedType = 'new';
-        lastFeedRoutePath = toFeedRoutePath('new');
-
-        if (
-          refreshSnapshot &&
-          Array.isArray(refreshSnapshot.updatedItemIds) &&
-          refreshSnapshot.updatedItemIds.length > 0
-        ) {
-          refreshMarkersByFeedType.set('new', {
-            updatedItemIds: [...refreshSnapshot.updatedItemIds],
-            previousItemIds: Array.isArray(refreshSnapshot.previousItemIds)
-              ? [...refreshSnapshot.previousItemIds]
-              : [],
-          });
-        } else {
-          refreshMarkersByFeedType.delete('new');
-        }
-
-        const refreshedIds = Array.isArray(refreshSnapshot?.updatedItemIds)
-          ? refreshSnapshot.updatedItemIds
-          : updatedItemIds;
         const normalizedRefreshedIds = [
-          ...new Set(refreshedIds.filter((itemId) => Number.isInteger(itemId) && itemId > 0)),
+          ...new Set(
+            [...pendingLiveUpdateItemIds].filter((itemId) => Number.isInteger(itemId) && itemId > 0),
+          ),
         ];
-        const previousIdsSet = new Set(
-          Array.isArray(refreshSnapshot?.previousItemIds)
-            ? refreshSnapshot.previousItemIds.filter(
-                (itemId) => Number.isInteger(itemId) && itemId > 0,
-              )
-            : [],
-        );
-        const updatedCount = normalizedRefreshedIds.reduce(
-          (runningCount, itemId) => runningCount + (previousIdsSet.has(itemId) ? 1 : 0),
-          0,
-        );
-        const movedCount = normalizedRefreshedIds.length;
-        const newCount = Math.max(0, movedCount - updatedCount);
+
+        // A new refresh cycle replaces prior badge state so symbols only reflect the latest acknowledged updates.
+        refreshMarkersByFeedType = new Map();
+
+        if (normalizedRefreshedIds.length > 0) {
+          refreshMarkersByFeedType.set(activeFeedType, {
+            updatedItemIds: normalizedRefreshedIds,
+          });
+        }
+
+        if (typeof feedView.applyRefreshMarkers === 'function') {
+          await feedView.applyRefreshMarkers(normalizedRefreshedIds);
+        }
 
         pendingLiveUpdateItemIds = new Set();
         pendingLiveUpdateSinceMs = null;
 
-        return ok({
-          movedCount,
-          newCount,
-          updatedCount,
-        });
+        return undefined;
       },
       onClear: async () => {
         pendingLiveUpdateItemIds = new Set();
         pendingLiveUpdateSinceMs = null;
-        return ok(undefined);
+        refreshMarkersByFeedType = new Map();
+
+        if (typeof feedView.clearRefreshMarkers === 'function') {
+          feedView.clearRefreshMarkers();
+        }
+
+        return undefined;
       },
     });
 
@@ -382,15 +348,20 @@ export const createApp = ({
 
     if (nextFeedType !== null) {
       const persistedRefreshMarkers = refreshMarkersByFeedType.get(nextFeedType);
-      const selectOptions = persistedRefreshMarkers
-        ? {
-            isLiveRefresh: true,
-            updatedItemIds: persistedRefreshMarkers.updatedItemIds,
-            previousItemIds: persistedRefreshMarkers.previousItemIds,
+
+      void (async () => {
+        await selectFeedTab(nextFeedType);
+
+        if (
+          persistedRefreshMarkers &&
+          Array.isArray(persistedRefreshMarkers.updatedItemIds) &&
+          typeof feedView.applyRefreshMarkers === 'function'
+        ) {
+          await feedView.applyRefreshMarkers(persistedRefreshMarkers.updatedItemIds, {
             isMarkerReplay: true,
-          }
-        : undefined;
-      void selectFeedTab(nextFeedType, selectOptions);
+          });
+        }
+      })();
     }
   };
 
