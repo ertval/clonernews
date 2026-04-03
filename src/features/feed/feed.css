@@ -65,11 +65,19 @@
 .feed__tab-button.is-pending {
   transform: translateY(1px) scale(0.985);
   border-color: rgba(255, 180, 92, 0.36);
-  background: rgba(255, 180, 92, 0.24);
+  background: linear-gradient(
+    110deg,
+    rgba(255, 180, 92, 0.16),
+    rgba(255, 180, 92, 0.36),
+    rgba(255, 180, 92, 0.16)
+  );
+  background-size: 220% 100%;
+  background-position: 0% 50%;
   color: var(--color-text-strong);
   box-shadow:
     inset 0 0 0 1px rgba(255, 180, 92, 0.25),
     0 8px 16px rgba(255, 180, 92, 0.12);
+  animation: feed-tab-pending-sweep 900ms linear infinite;
 }
 
 /* Active tabs stay clearly selected while preserving the pressed affordance if still pending. */
@@ -77,22 +85,6 @@
   border-color: rgba(255, 180, 92, 0.44);
   background: rgba(255, 180, 92, 0.22);
   color: var(--color-text-strong);
-}
-
-/* A subtle animated underline makes pending state legible without flashing. */
-.feed__tab-button.is-pending::after {
-  content: "";
-  position: absolute;
-  inset: auto 0.45rem 0.28rem;
-  height: 0.13rem;
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 180, 92, 0),
-    rgba(255, 180, 92, 0.9),
-    rgba(255, 180, 92, 0)
-  );
-  animation: feed-tab-pending-sweep 900ms linear infinite;
 }
 
 /* Hover feedback gives the tabs a clearer interactive state without overwhelming the page. */
@@ -118,6 +110,46 @@
   width: min(72rem, calc(100% - 2rem));
   margin: 0 auto clamp(2rem, 4vw, 3rem);
   padding: 0;
+}
+
+/* Clear action appears only during refresh-marker mode to restore the default New feed ordering. */
+.feed__clear-refresh-button {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0 auto 0.55rem;
+  padding: 0.5rem 0.82rem;
+  border: 1px solid rgba(255, 180, 92, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 180, 92, 0.1);
+  color: var(--color-accent-soft);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+/* Clear action hover keeps strong affordance without stealing attention from feed cards. */
+.feed__clear-refresh-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 180, 92, 0.44);
+  background: rgba(255, 180, 92, 0.18);
+  color: var(--color-text-strong);
+}
+
+/* Clear action focus ring matches other interactive controls in the feed. */
+.feed__clear-refresh-button:focus-visible {
+  outline: 2px solid rgba(255, 180, 92, 0.76);
+  outline-offset: 3px;
 }
 
 /* The loading panel creates a clear in-between screen while tab data is fetched. */
@@ -373,6 +405,27 @@
   font-weight: 700;
 }
 
+/* End-of-feed card mirrors loading-more styling but communicates completion instead of activity. */
+.feed-card--end-of-feed {
+  min-height: 4rem;
+  padding: 0.9rem 1.1rem;
+  border-style: dashed;
+  border-color: rgba(255, 180, 92, 0.24);
+  background:
+    linear-gradient(120deg, rgba(255, 180, 92, 0.08), rgba(255, 255, 255, 0.02) 54%),
+    rgba(255, 255, 255, 0.02);
+}
+
+/* End message stays compact and calm to signal completion without reading like an error. */
+.feed-card__end-of-feed-copy {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
 /* The loading pulse stays subtle so the feed does not flash aggressively. */
 @keyframes pulse {
   0% {
@@ -391,17 +444,11 @@
 /* Pending tabs sweep from left to right to imply active work-in-progress. */
 @keyframes feed-tab-pending-sweep {
   0% {
-    opacity: 0.25;
-    transform: translateX(-16%);
-  }
-
-  50% {
-    opacity: 1;
+    background-position: 0% 50%;
   }
 
   100% {
-    opacity: 0.25;
-    transform: translateX(16%);
+    background-position: 220% 50%;
   }
 }
 
@@ -580,10 +627,28 @@
 
   .feed__tab-button.is-pending {
     border-color: rgba(217, 119, 6, 0.36);
-    background: rgba(217, 119, 6, 0.22);
+    background: linear-gradient(
+      110deg,
+      rgba(217, 119, 6, 0.14),
+      rgba(217, 119, 6, 0.34),
+      rgba(217, 119, 6, 0.14)
+    );
+    background-size: 220% 100%;
     box-shadow:
       inset 0 0 0 1px rgba(217, 119, 6, 0.25),
       0 8px 16px rgba(217, 119, 6, 0.12);
+  }
+
+  .feed__clear-refresh-button {
+    border-color: rgba(217, 119, 6, 0.28);
+    background: rgba(217, 119, 6, 0.1);
+    color: rgba(180, 83, 9, 0.95);
+  }
+
+  .feed__clear-refresh-button:hover {
+    border-color: rgba(217, 119, 6, 0.42);
+    background: rgba(217, 119, 6, 0.16);
+    color: rgba(146, 64, 14, 0.96);
   }
 
   .feed__tab-button.is-active {
@@ -666,6 +731,13 @@
       linear-gradient(120deg, rgba(217, 119, 6, 0.12), rgba(255, 255, 255, 0.04) 54%),
       rgba(15, 23, 42, 0.02);
   }
+
+  .feed-card--end-of-feed {
+    border-color: rgba(217, 119, 6, 0.24);
+    background:
+      linear-gradient(120deg, rgba(217, 119, 6, 0.08), rgba(255, 255, 255, 0.03) 54%),
+      rgba(15, 23, 42, 0.02);
+  }
 }
 
 /* Tablet and phone widths get tighter outer gutters while keeping the centered stack. */
@@ -693,6 +765,11 @@
 
   .feed__loading-screen {
     padding-right: 3.5rem;
+  }
+
+  .feed__clear-refresh-button {
+    width: min(72rem, calc(100% - 1rem));
+    justify-content: center;
   }
 
   .feed-card {

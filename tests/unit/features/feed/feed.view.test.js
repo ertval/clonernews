@@ -205,6 +205,91 @@ describe('feed view url safety', () => {
     view.unmount();
   });
 
+  it('shows a clear button for refresh mode and restores default New feed state when clicked', async () => {
+    const container = document.createElement('section');
+    const initialNewItems = [
+      { id: 701, title: 'Old post', by: 'alice', time: 20 },
+      { id: 702, title: 'Existing post', by: 'bob', time: 21 },
+    ];
+    const refreshedNewItems = [
+      { id: 703, title: 'New refreshed post', by: 'carol', time: 22 },
+      { id: 701, title: 'Old post', by: 'alice', time: 20 },
+      { id: 702, title: 'Existing post', by: 'bob', time: 21 },
+    ];
+    let switchCallCount = 0;
+    const controller = {
+      mount: vi.fn((onStateChange) => {
+        onStateChange([], false, undefined, true, false);
+      }),
+      switchTab: vi.fn(async (_tabType, onStateChange) => {
+        switchCallCount += 1;
+
+        if (switchCallCount === 1) {
+          onStateChange(initialNewItems, false, undefined, true, false);
+          return;
+        }
+
+        if (switchCallCount === 2) {
+          onStateChange(refreshedNewItems, false, undefined, true, false);
+          return;
+        }
+
+        onStateChange(initialNewItems, false, undefined, true, false);
+      }),
+      unmount: vi.fn(),
+      loadMorePage: vi.fn(),
+    };
+
+    const view = createFeedView({ container, controller });
+    view.mount();
+
+    await view.selectTab('new');
+    await view.refreshActiveTab([703]);
+
+    const clearRefreshButton = getByTestId(container, 'feed-clear-refresh-button');
+
+    expect(clearRefreshButton?.hidden).toBe(false);
+    expect(getByTestId(container, 'feed-card-refresh-marker-703')).not.toBeNull();
+
+    clearRefreshButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(controller.switchTab).toHaveBeenCalledTimes(3);
+    expect(clearRefreshButton?.hidden).toBe(true);
+    expect(container.querySelectorAll('[data-testid^="feed-card-refresh-marker-"]')).toHaveLength(0);
+
+    view.unmount();
+  });
+
+  it('shows an end-of-feed card when there are no more posts to load', () => {
+    const container = document.createElement('section');
+    const controller = {
+      mount: vi.fn((onStateChange) => {
+        onStateChange(
+          [{ id: 801, title: 'Last story', by: 'alice', time: 90 }],
+          false,
+          undefined,
+          false,
+          false,
+        );
+      }),
+      switchTab: vi.fn(async () => {}),
+      unmount: vi.fn(),
+      loadMorePage: vi.fn(),
+    };
+
+    const view = createFeedView({ container, controller });
+    view.mount();
+
+    const endCard = getByTestId(container, 'feed-end-of-feed-card');
+
+    expect(endCard).not.toBeNull();
+    expect(endCard?.textContent).toContain('No more posts to load.');
+
+    view.unmount();
+  });
+
   it('renders a floating back-to-top button that resets scroll positions', () => {
     const container = document.createElement('section');
     const controller = createControllerMock([

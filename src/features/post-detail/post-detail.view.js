@@ -178,6 +178,11 @@ export const createPostDetailView = ({ onBack } = {}) => {
     ],
   });
 
+  // The status row keeps loading/done indicators aligned with status copy on one horizontal line.
+  const statusRow = createElement('div', {
+    className: 'post-detail__status-row',
+  });
+
   // Metadata stays mounted in all states so the final CSS can reserve one consistent layout slot.
   const metadata = createElement('p', {
     className: 'post-detail__metadata',
@@ -241,7 +246,8 @@ export const createPostDetailView = ({ onBack } = {}) => {
   // Static assembly happens once so later renders only update text and visibility instead of rebuilding nodes.
   urlSection.append(urlLabel, urlLink);
   textSection.append(textBody);
-  header.append(backButton, title, status, loadingIndicator, metadata);
+  statusRow.append(status, loadingIndicator);
+  header.append(backButton, title, statusRow, metadata);
   element.append(header, urlSection, textSection, pollView.element, commentsView.element);
   element.addEventListener('click', handleRootClick);
 
@@ -254,6 +260,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
     element.setAttribute('aria-labelledby', POST_DETAIL_TEST_IDS.title);
     element.removeAttribute('data-post-type');
     element.classList.remove('post-detail--loading');
+    loadingIndicator.classList.remove('post-detail__loading-indicator--done');
     setText(metadata, '');
     setText(urlLink, '');
     urlLink.setAttribute('href', '#');
@@ -262,6 +269,8 @@ export const createPostDetailView = ({ onBack } = {}) => {
     pollView.hide();
     setVisibility(title, true);
     setVisibility(metadata, true);
+    setVisibility(statusRow, true);
+    setVisibility(status, true);
     setVisibility(loadingIndicator, false);
     setVisibility(urlSection, false);
     setVisibility(textSection, false);
@@ -273,6 +282,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
     element.classList.add('post-detail--loading');
     setText(title, 'Loading post…');
     setText(status, 'Fetching post details…');
+    loadingIndicator.classList.remove('post-detail__loading-indicator--done');
     setVisibility(status, true);
     setVisibility(loadingIndicator, true);
   };
@@ -349,8 +359,10 @@ export const createPostDetailView = ({ onBack } = {}) => {
     resetContent();
     element.dataset.postType = viewModel.type;
     setText(title, decodeHtmlEntities(viewModel.title));
-    setText(status, '');
-    setVisibility(status, false);
+    setText(status, 'Done loading post details.');
+    setVisibility(status, true);
+    loadingIndicator.classList.add('post-detail__loading-indicator--done');
+    setVisibility(loadingIndicator, true);
     setText(metadata, formatMetadata(viewModel));
 
     if (viewModel.type === 'story') {

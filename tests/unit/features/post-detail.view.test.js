@@ -125,6 +125,8 @@ describe('post-detail view', () => {
     const metadata = getByTestId(view.element, POST_DETAIL_TEST_IDS.metadata);
     const urlSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.urlSection);
     const urlLink = getByTestId(view.element, POST_DETAIL_TEST_IDS.urlLink);
+    const status = getByTestId(view.element, POST_DETAIL_TEST_IDS.status);
+    const loadingIndicator = getByTestId(view.element, POST_DETAIL_TEST_IDS.loadingIndicator);
     const textSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.textSection);
     const textBody = getByTestId(view.element, POST_DETAIL_TEST_IDS.textBody);
     const sanitizedImage = textBody?.querySelector('img');
@@ -137,6 +139,8 @@ describe('post-detail view', () => {
     expect(urlSection?.hidden).toBe(false);
     expect(urlLink?.textContent).toBe('https://example.com/story');
     expect(urlLink?.getAttribute('href')).toBe('https://example.com/story');
+    expect(status?.textContent).toBe('Done loading post details.');
+    expect(loadingIndicator?.classList.contains('post-detail__loading-indicator--done')).toBe(true);
     expect(textSection?.hidden).toBe(false);
     expect(textBody?.querySelector('strong')?.textContent).toBe('world');
     expect(textBody?.querySelector('script')).toBeNull();
