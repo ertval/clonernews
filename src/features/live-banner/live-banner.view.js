@@ -27,13 +27,15 @@ const applyHiddenState = ({ element, message, refreshButton }) => {
   refreshButton.hidden = true;
 };
 
-// Visible-state rendering keeps the count formatting in one place so callers only pass integers.
-const applyVisibleState = ({ element, message, refreshButton }, updateCount) => {
+// Visible-state rendering keeps count and elapsed copy formatting centralized for consistency.
+const applyVisibleState = ({ element, message, refreshButton }, updateCount, elapsedLabel) => {
   // The banner becomes visible only after the message has a valid actionable count.
   element.hidden = false;
+  const normalizedElapsedLabel =
+    typeof elapsedLabel === 'string' && elapsedLabel.length > 0 ? elapsedLabel : '0 seconds';
   setText(
     message,
-    `Newest information: ${updateCount} update${updateCount === 1 ? '' : 's'} available`,
+    `Newest information: ${updateCount} update${updateCount === 1 ? '' : 's'} in the last ${normalizedElapsedLabel}`,
   );
   // The refresh button becomes actionable only when new updates are present.
   refreshButton.hidden = false;
@@ -41,7 +43,7 @@ const applyVisibleState = ({ element, message, refreshButton }, updateCount) => 
 
 /**
  * @param {{ onRefresh?: () => void }} [dependencies]
- * @returns {{ element: HTMLElement, render(state?: { isVisible?: boolean, updateCount?: number } | undefined): void, destroy(): void }}
+ * @returns {{ element: HTMLElement, render(state?: { isVisible?: boolean, updateCount?: number, elapsedLabel?: string } | undefined): void, destroy(): void }}
  */
 export const createLiveBannerView = ({ onRefresh = () => {} } = {}) => {
   // The root section marks the feature boundary and acts as the live region announced to assistive tech.
@@ -96,7 +98,7 @@ export const createLiveBannerView = ({ onRefresh = () => {} } = {}) => {
       }
 
       // Valid visible state renders the formatted count and reveals the refresh action.
-      applyVisibleState({ element, message, refreshButton }, state.updateCount);
+      applyVisibleState({ element, message, refreshButton }, state.updateCount, state.elapsedLabel);
     },
     // Cleanup removes the button listener so repeated mounts do not accumulate duplicate callbacks.
     destroy() {

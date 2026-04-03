@@ -5,6 +5,7 @@
  */
 
 import { MIN_POLL_INTERVAL_MS } from '../../core/use-cases/poll-updates.js';
+import { Temporal } from '@js-temporal/polyfill';
 
 /**
  * @template T
@@ -28,7 +29,7 @@ import { MIN_POLL_INTERVAL_MS } from '../../core/use-cases/poll-updates.js';
 
 /**
  * @typedef {Object} LiveBannerViewContract
- * @property {(state: { isVisible: boolean, updateCount: number }) => void} render
+ * @property {(state: { isVisible: boolean, updateCount: number, elapsedLabel?: string }) => void} render
  */
 
 /**
@@ -37,6 +38,9 @@ import { MIN_POLL_INTERVAL_MS } from '../../core/use-cases/poll-updates.js';
  * @property {LiveBannerViewContract} view
  * @property {(() => Promise<Result<unknown> | void>)=} onRefresh
  * @property {number=} pollIntervalMs
+ * @property {readonly number[]=} initialPendingUpdateIds
+ * @property {number | null=} initialPendingSinceMs
+ * @property {() => number=} nowMs
  */
 
 const ok = (data) => ({ ok: true, data });
@@ -69,11 +73,31 @@ const toErrorMessage = (value) => {
   return 'Unknown error.';
 };
 
+const toNowMs = () => Temporal.Now.instant().epochMilliseconds;
+
+const toElapsedLabel = (elapsedMs) => {
+  const elapsedSeconds = Math.max(1, Math.floor(elapsedMs / 1000));
+
+  if (elapsedSeconds < 60) {
+    return `${elapsedSeconds} second${elapsedSeconds === 1 ? '' : 's'}`;
+  }
+
+  const elapsedMinutes = Math.floor(elapsedSeconds / 60);
+
+  if (elapsedMinutes < 60) {
+    return `${elapsedMinutes} minute${elapsedMinutes === 1 ? '' : 's'}`;
+  }
+
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  return `${elapsedHours} hour${elapsedHours === 1 ? '' : 's'}`;
+};
+
 // Visible-state creation stays centralized so count-driven rendering never duplicates shape logic.
-const createVisibleBannerState = (updateCount) =>
+const createVisibleBannerState = (updateCount, elapsedLabel) =>
   Object.freeze({
     isVisible: true,
     updateCount,
+    elapsedLabel,
   });
 
 /**
@@ -85,15 +109,24 @@ export const createLiveBannerController = ({
   view,
   onRefresh = async () => ok(undefined),
   pollIntervalMs = MIN_POLL_INTERVAL_MS,
+  initialPendingUpdateIds = [],
+  initialPendingSinceMs = null,
+  nowMs = toNowMs,
 } = {}) => {
   // Mount tracking keeps repeated mount calls from creating duplicate subscriptions or timers.
   let isMounted = false;
   // Pending update ids stay latched so the banner remains visible until the user explicitly refreshes.
-  let pendingUpdateIds = new Set();
+  let pendingUpdateIds = new Set(
+    initialPendingUpdateIds.filter((value) => Number.isInteger(value) && value > 0),
+  );
+  // The first-seen timestamp is used for "in the last X" elapsed messaging.
+  let pendingSinceMs = Number.isInteger(initialPendingSinceMs) ? initialPendingSinceMs : null;
   // The unsubscribe handle is stored so unmount can detach from the live-update stream cleanly.
   let unsubscribe = null;
   // The interval identifier is stored so timer cleanup stays deterministic on unmount.
   let pollTimerId = null;
+  // A second timer keeps elapsed-time copy moving from seconds to minutes while updates are pending.
+  let elapsedTimerId = null;
 
   // Rendering stays behind one helper so every state transition shares the same defensive gate.
   const render = (state) => {
@@ -104,11 +137,25 @@ export const createLiveBannerController = ({
     view.render(state);
   };
 
+  const renderCurrentState = () => {
+    if (!isPositiveInteger(pendingUpdateIds.size)) {
+      render(HIDDEN_BANNER_STATE);
+      return;
+    }
+
+    if (!isPositiveInteger(pendingSinceMs)) {
+      pendingSinceMs = nowMs();
+    }
+
+    const elapsedMs = Math.max(0, nowMs() - pendingSinceMs);
+    render(createVisibleBannerState(pendingUpdateIds.size, toElapsedLabel(elapsedMs)));
+  };
+
   // Signal payload translation keeps update-diff semantics out of the view layer.
   const handlePollUpdates = (payload) => {
     // First polls seed baseline history and should never surface historical updates in the banner.
     if (payload?.isFirstPoll === true) {
-      render(HIDDEN_BANNER_STATE);
+      renderCurrentState();
       return;
     }
 
@@ -117,17 +164,18 @@ export const createLiveBannerController = ({
 
     // Newly discovered ids are merged into the pending set so later empty polls do not dismiss the banner.
     for (const id of newIds) {
+      if (!isPositiveInteger(id)) {
+        continue;
+      }
+
+      if (!isPositiveInteger(pendingUpdateIds.size)) {
+        pendingSinceMs = Number.isInteger(payload?.polledAtMs) ? payload.polledAtMs : nowMs();
+      }
+
       pendingUpdateIds.add(id);
     }
 
-    // The banner stays hidden until there is at least one unseen pending update.
-    if (!isPositiveInteger(pendingUpdateIds.size)) {
-      render(HIDDEN_BANNER_STATE);
-      return;
-    }
-
-    // The view only needs the aggregated unseen-update count, not the raw poll payload history.
-    render(createVisibleBannerState(pendingUpdateIds.size));
+    renderCurrentState();
   };
 
   const runPollTick = () => {
@@ -155,9 +203,7 @@ export const createLiveBannerController = ({
       }
 
       isMounted = true;
-      // Fresh mounts always begin with an empty unseen-update state.
-      pendingUpdateIds = new Set();
-      render(HIDDEN_BANNER_STATE);
+      renderCurrentState();
 
       if (typeof pollUpdates?.subscribe === 'function') {
         unsubscribe = pollUpdates.subscribe(handlePollUpdates);
@@ -172,6 +218,12 @@ export const createLiveBannerController = ({
       if (isPositiveInteger(normalizedIntervalMs)) {
         pollTimerId = setInterval(runPollTick, normalizedIntervalMs);
       }
+
+      elapsedTimerId = setInterval(() => {
+        if (isPositiveInteger(pendingUpdateIds.size)) {
+          renderCurrentState();
+        }
+      }, 1_000);
     },
 
     // Refresh delegates actual feed reload logic upward and clears the banner only after success.
@@ -187,6 +239,7 @@ export const createLiveBannerController = ({
         if (refreshResult === undefined || isOkResult(refreshResult)) {
           // Successful refresh acknowledges every pending update currently surfaced by the banner.
           pendingUpdateIds = new Set();
+          pendingSinceMs = null;
           render(HIDDEN_BANNER_STATE);
           return ok(undefined);
         }
@@ -211,6 +264,11 @@ export const createLiveBannerController = ({
       if (pollTimerId !== null) {
         clearInterval(pollTimerId);
         pollTimerId = null;
+      }
+
+      if (elapsedTimerId !== null) {
+        clearInterval(elapsedTimerId);
+        elapsedTimerId = null;
       }
 
       unsubscribe?.();

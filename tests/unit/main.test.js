@@ -78,6 +78,10 @@ const createFeedHarness = () => {
   const mount = vi.fn();
   const unmount = vi.fn();
   const selectTab = vi.fn(async () => {});
+  const refreshActiveTab = vi.fn(async (updatedItemIds = []) => ({
+    updatedItemIds,
+    previousItemIds: [101, 102],
+  }));
 
   const createFeedViewImpl = vi.fn(({ container }) => {
     const element = document.createElement('section');
@@ -91,7 +95,7 @@ const createFeedHarness = () => {
       element.remove();
     });
 
-    return { mount, unmount, selectTab };
+    return { mount, unmount, selectTab, refreshActiveTab };
   });
 
   return {
@@ -103,6 +107,7 @@ const createFeedHarness = () => {
       loadMorePage: vi.fn(),
     },
     mount,
+    refreshActiveTab,
     selectTab,
     unmount,
   };
@@ -334,8 +339,9 @@ describe('main app route wiring', () => {
     refreshButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushMicrotasks();
 
-    expect(feedHarness.selectTab).toHaveBeenCalledTimes(2);
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
     expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+    expect(feedHarness.refreshActiveTab).toHaveBeenCalledTimes(1);
 
     app.stop();
   });
@@ -372,6 +378,121 @@ describe('main app route wiring', () => {
 
     expect(feedHarness.selectTab).toHaveBeenCalledTimes(2);
     expect(feedHarness.selectTab).toHaveBeenLastCalledWith('top');
+
+    app.stop();
+  });
+
+  it('returns from detail to the previously active feed route on back', async () => {
+    // Back from detail should preserve route context (for example /feed/new) instead of forcing top.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+
+    let backHandler = null;
+    const createPostDetailViewImpl = vi.fn(({ onBack }) => {
+      backHandler = onBack;
+      const element = document.createElement('section');
+      element.dataset.testid = 'fake-detail-view';
+
+      return {
+        element,
+        render: vi.fn(),
+        destroy: vi.fn(),
+      };
+    });
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      postDetailController: {
+        load: vi.fn(async () => ({ ok: false, error: 'Not found', reason: 'not-found' })),
+      },
+      createPostDetailViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+
+    router.emit(itemRoute);
+    await flushMicrotasks();
+
+    expect(typeof backHandler).toBe('function');
+
+    backHandler?.();
+
+    expect(router.navigate).toHaveBeenCalledWith('/feed/new');
+
+    app.stop();
+  });
+
+  it('restores prior feed scroll position when returning from detail to the same feed route', async () => {
+    // Returning to the same feed route should reuse the preserved feed DOM and restore the previous viewport offset.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+    const scrollToSpy = vi.fn();
+
+    Object.defineProperty(window, 'scrollTo', {
+      value: scrollToSpy,
+      configurable: true,
+      writable: true,
+    });
+
+    Object.defineProperty(window, 'scrollY', {
+      value: 640,
+      configurable: true,
+      writable: true,
+    });
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      postDetailController: {
+        load: vi.fn(async () => ({ ok: false, error: 'Not found', reason: 'not-found' })),
+      },
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(feedHarness.createFeedViewImpl).toHaveBeenCalledTimes(1);
+
+    router.emit(itemRoute);
+    await flushMicrotasks();
+
+    router.emit({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+    await flushMicrotasks();
+
+    expect(feedHarness.createFeedViewImpl).toHaveBeenCalledTimes(1);
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 640, left: 0, behavior: 'auto' });
 
     app.stop();
   });

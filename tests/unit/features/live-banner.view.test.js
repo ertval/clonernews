@@ -41,6 +41,7 @@ describe('live-banner view', () => {
     view.render({
       isVisible: true,
       updateCount: 3,
+      elapsedLabel: '12 seconds',
     });
 
     const root = getByTestId(view.element, LIVE_BANNER_TEST_IDS.root);
@@ -48,7 +49,7 @@ describe('live-banner view', () => {
     const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
 
     expect(root?.hidden).toBe(false);
-    expect(message?.textContent).toContain('Newest information: 3 updates available');
+    expect(message?.textContent).toContain('Newest information: 3 updates in the last 12 seconds');
     expect(refreshButton?.hidden).toBe(false);
     expect(refreshButton?.textContent).toBe('Refresh');
 

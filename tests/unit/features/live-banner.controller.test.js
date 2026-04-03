@@ -18,12 +18,16 @@ const createHiddenBannerState = () =>
     updateCount: 0,
   });
 
-// Visible state stays explicit so tests pin only the count-driven contract exposed to the view.
-const createVisibleBannerState = (updateCount) =>
-  Object.freeze({
-    isVisible: true,
-    updateCount,
-  });
+// Visible state assertions pin count and visibility while allowing elapsed labels to evolve by timer ticks.
+const expectVisibleBannerState = (renderSpy, updateCount) => {
+  expect(renderSpy).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      isVisible: true,
+      updateCount,
+      elapsedLabel: expect.any(String),
+    }),
+  );
+};
 
 // Poll payload helper mirrors the TA-4 shape so controller tests stay compatible with the core contract.
 const createPollPayload = ({
@@ -165,7 +169,7 @@ describe('live-banner controller', () => {
       }),
     );
 
-    expect(view.render).toHaveBeenLastCalledWith(createVisibleBannerState(3));
+    expectVisibleBannerState(view.render, 3);
 
     controller.unmount();
   });
@@ -190,7 +194,7 @@ describe('live-banner controller', () => {
       }),
     );
 
-    expect(view.render).toHaveBeenLastCalledWith(createVisibleBannerState(2));
+    expectVisibleBannerState(view.render, 2);
 
     pollUpdatesHarness.emit(
       createPollPayload({
@@ -201,7 +205,7 @@ describe('live-banner controller', () => {
       }),
     );
 
-    expect(view.render).toHaveBeenLastCalledWith(createVisibleBannerState(2));
+    expectVisibleBannerState(view.render, 2);
 
     controller.unmount();
   });
@@ -227,7 +231,7 @@ describe('live-banner controller', () => {
       }),
     );
 
-    expect(view.render).toHaveBeenLastCalledWith(createVisibleBannerState(2));
+    expectVisibleBannerState(view.render, 2);
 
     await controller.refresh();
 
@@ -265,5 +269,25 @@ describe('live-banner controller', () => {
     );
 
     expect(view.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('hydrates a previously pending banner state on mount', () => {
+    // Route remounts should keep the pending counter visible until refresh acknowledges it.
+    const pollUpdatesHarness = createPollUpdatesHarness();
+    const view = createViewHarness();
+    const controller = createLiveBannerController({
+      pollUpdates: pollUpdatesHarness.pollUpdates,
+      view,
+      onRefresh: vi.fn(async () => ok(undefined)),
+      initialPendingUpdateIds: [1001, 1002, 1003],
+      initialPendingSinceMs: 9_000,
+      nowMs: () => 11_000,
+    });
+
+    controller.mount();
+
+    expectVisibleBannerState(view.render, 3);
+
+    controller.unmount();
   });
 });

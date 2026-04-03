@@ -19,8 +19,8 @@ import { formatRelativeTime } from '../../shared/time-format.js';
  * @typedef {Object} FeedView
  * @property {() => void} mount
  * @property {() => void} unmount
- * @property {(tabType: string) => Promise<void>} selectTab
- * @property {(updatedItemIds?: readonly number[]) => Promise<void>} refreshActiveTab
+ * @property {(tabType: string, options?: { isLiveRefresh?: boolean, updatedItemIds?: readonly number[], previousItemIds?: readonly number[], isMarkerReplay?: boolean }) => Promise<{ updatedItemIds: readonly number[], previousItemIds: readonly number[] } | undefined>} selectTab
+ * @property {(updatedItemIds?: readonly number[]) => Promise<{ updatedItemIds: readonly number[], previousItemIds: readonly number[] } | undefined>} refreshActiveTab
  */
 
 const FEED_TYPES = Object.freeze([
@@ -202,7 +202,7 @@ const createLoadMoreCard = () => {
  * @param {Object} item - HN item with id, title, score, by, time, descendants
  * @returns {HTMLElement}
  */
-const createStoryCard = (item, refreshMarkerKind) => {
+const createStoryCard = (item, refreshMarkerKind, shouldAnimateRefreshHighlight = false) => {
   const timeAgo = formatRelativeTime(item.time);
   const commentCount = item.descendants ?? 0;
   const score = item.score ?? 0;
@@ -218,6 +218,10 @@ const createStoryCard = (item, refreshMarkerKind) => {
       'data-item-id': String(item.id),
     },
   });
+
+  if (shouldAnimateRefreshHighlight && (refreshMarkerKind === 'new' || refreshMarkerKind === 'updated')) {
+    card.classList.add('feed-card--refresh-highlight');
+  }
 
   if (refreshMarkerKind === 'new' || refreshMarkerKind === 'updated') {
     const badgeText = refreshMarkerKind === 'new' ? '+' : '~';
@@ -406,6 +410,33 @@ const createScrollTopButton = () => {
 };
 
 /**
+ * Create refresh utility bar with summary text for moved-to-top refresh results.
+ * @returns {{ element: HTMLElement, notice: HTMLElement }}
+ */
+const createRefreshUtilityBar = () => {
+  const notice = createElement('p', {
+    className: 'feed__refresh-summary',
+    attributes: {
+      'data-testid': 'feed-refresh-summary',
+    },
+  });
+
+  const element = createElement('section', {
+    className: 'feed__refresh-utility',
+    attributes: {
+      'data-testid': 'feed-refresh-utility',
+      hidden: 'true',
+    },
+    children: [notice],
+  });
+
+  return {
+    element,
+    notice,
+  };
+};
+
+/**
  * Render loading skeleton cards.
  * @param {HTMLElement} listContainer
  * @returns {void}
@@ -425,11 +456,20 @@ const renderSkeletons = (listContainer, feedTypeId = 'top') => {
  * @param {Array<Object>} items
  * @returns {void}
  */
-const renderStoryCards = (listContainer, items, refreshMarkerByItemId = new Map()) => {
+const renderStoryCards = (
+  listContainer,
+  items,
+  refreshMarkerByItemId = new Map(),
+  shouldAnimateRefreshHighlight = false,
+) => {
   clearElement(listContainer);
   const cards = items.map((item) => {
     const itemId = toValidItemId(item?.id);
-    return createStoryCard(item, itemId === null ? undefined : refreshMarkerByItemId.get(itemId));
+    return createStoryCard(
+      item,
+      itemId === null ? undefined : refreshMarkerByItemId.get(itemId),
+      shouldAnimateRefreshHighlight,
+    );
   });
   appendChildren(listContainer, cards);
 };
@@ -440,12 +480,21 @@ const renderStoryCards = (listContainer, items, refreshMarkerByItemId = new Map(
  * @param {Array<Object>} items
  * @returns {void}
  */
-const appendStoryCards = (listContainer, items, refreshMarkerByItemId = new Map()) => {
+const appendStoryCards = (
+  listContainer,
+  items,
+  refreshMarkerByItemId = new Map(),
+  shouldAnimateRefreshHighlight = false,
+) => {
   // Use DocumentFragment for batch insert to avoid reflow thrashing.
   const fragment = document.createDocumentFragment();
   const cards = items.map((item) => {
     const itemId = toValidItemId(item?.id);
-    return createStoryCard(item, itemId === null ? undefined : refreshMarkerByItemId.get(itemId));
+    return createStoryCard(
+      item,
+      itemId === null ? undefined : refreshMarkerByItemId.get(itemId),
+      shouldAnimateRefreshHighlight,
+    );
   });
   appendChildren(fragment, cards);
   listContainer.append(fragment);
@@ -528,10 +577,18 @@ export const createFeedView = ({ container, controller }) => {
   let loadingTabType = 'top';
   let hasMorePages = true;
   let isLoadingMore = false;
+  let shouldAnimateRefreshHighlights = false;
+  let refreshSummaryMovedCount = 0;
+  let refreshSummaryNewCount = 0;
+  let refreshSummaryUpdatedCount = 0;
   let loadedPostsCount = 0;
   let currentRenderedItemIds = new Set();
   let previousRefreshBaseItemIds = new Set();
   let refreshUpdatedItemIds = new Set();
+  /** @type {HTMLElement | undefined} */
+  let refreshUtilityBar;
+  /** @type {HTMLElement | undefined} */
+  let refreshSummaryNotice;
 
   // Counter updates are scoped to this mounted view so switching routes or refresh resets naturally.
   const setLoadedPostsCount = (count) => {
@@ -573,6 +630,37 @@ export const createFeedView = ({ container, controller }) => {
     if (document.body) {
       document.body.scrollTop = 0;
     }
+  };
+
+  // Summary copy keeps refresh outcomes explicit, including moved-to-top counts and marker breakdown.
+  const updateRefreshUtilityBar = () => {
+    if (!refreshUtilityBar || !refreshSummaryNotice) {
+      return;
+    }
+
+    const hasRefreshContext = refreshUpdatedItemIds.size > 0;
+
+    if (!hasRefreshContext) {
+      refreshUtilityBar.hidden = true;
+      refreshSummaryNotice.textContent = '';
+      return;
+    }
+
+    refreshUtilityBar.hidden = false;
+    refreshSummaryNotice.textContent = `Moved ${refreshSummaryMovedCount} refreshed post${
+      refreshSummaryMovedCount === 1 ? '' : 's'
+    } to top (${refreshSummaryNewCount} new, ${refreshSummaryUpdatedCount} updated).`;
+  };
+
+  // Reset helper keeps every non-refresh navigation path free of stale marker state.
+  const resetRefreshVisualState = () => {
+    previousRefreshBaseItemIds = new Set();
+    refreshUpdatedItemIds = new Set();
+    shouldAnimateRefreshHighlights = false;
+    refreshSummaryMovedCount = 0;
+    refreshSummaryNewCount = 0;
+    refreshSummaryUpdatedCount = 0;
+    updateRefreshUtilityBar();
   };
 
   // Recreate and observe the sentinel whenever pagination becomes available again.
@@ -654,6 +742,27 @@ export const createFeedView = ({ container, controller }) => {
       const itemsForRender = shouldRenderRefreshMarkers
         ? toItemsWithRefreshPriority(items, refreshUpdatedItemIds)
         : items;
+      const visibleRefreshIds = new Set();
+
+      if (shouldRenderRefreshMarkers) {
+        for (const item of itemsForRender) {
+          const itemId = toValidItemId(item?.id);
+
+          if (itemId !== null && refreshUpdatedItemIds.has(itemId)) {
+            visibleRefreshIds.add(itemId);
+          }
+        }
+
+        refreshSummaryMovedCount = visibleRefreshIds.size;
+        refreshSummaryNewCount = [...visibleRefreshIds].filter(
+          (itemId) => !previousRefreshBaseItemIds.has(itemId),
+        ).length;
+        refreshSummaryUpdatedCount = refreshSummaryMovedCount - refreshSummaryNewCount;
+      } else {
+        refreshSummaryMovedCount = 0;
+        refreshSummaryNewCount = 0;
+        refreshSummaryUpdatedCount = 0;
+      }
       const itemIds = new Set(
         itemsForRender
           .map((item) => toValidItemId(item?.id))
@@ -669,15 +778,28 @@ export const createFeedView = ({ container, controller }) => {
 
       // For initial page, items are already filtered by controller; replace list.
       if (!shouldAppend || !hasRenderedStories) {
-        renderStoryCards(listContainer, itemsForRender, refreshMarkerByItemId);
+        renderStoryCards(
+          listContainer,
+          itemsForRender,
+          refreshMarkerByItemId,
+          shouldAnimateRefreshHighlights,
+        );
         setLoadedPostsCount(itemsForRender.length);
         currentRenderedItemIds = itemIds;
       } else {
         // For appended pages, add to existing list via DocumentFragment.
-        appendStoryCards(listContainer, itemsForRender, refreshMarkerByItemId);
+        appendStoryCards(
+          listContainer,
+          itemsForRender,
+          refreshMarkerByItemId,
+          shouldAnimateRefreshHighlights,
+        );
         setLoadedPostsCount(loadedPostsCount + itemsForRender.length);
         currentRenderedItemIds = currentRenderedItemIds.union(itemIds);
       }
+
+      shouldAnimateRefreshHighlights = false;
+      updateRefreshUtilityBar();
     }
 
     // Update observer based on hasMore: disconnect if no more pages to load.
@@ -694,19 +816,30 @@ export const createFeedView = ({ container, controller }) => {
    * @param {string} tabType
    * @returns {Promise<void>}
    */
-  const handleTabClick = async (tabType, { isLiveRefresh = false, updatedItemIds = [] } = {}) => {
+  const handleTabClick = async (
+    tabType,
+    {
+      isLiveRefresh = false,
+      updatedItemIds = [],
+      previousItemIds = [],
+      isMarkerReplay = false,
+    } = {},
+  ) => {
     scrollViewportToTop();
     loadingTabType = tabType;
     pendingTabType = tabType;
 
     if (isLiveRefresh) {
-      previousRefreshBaseItemIds = new Set(currentRenderedItemIds);
+      previousRefreshBaseItemIds =
+        previousItemIds.length > 0
+          ? new Set(previousItemIds)
+          : new Set(currentRenderedItemIds);
       refreshUpdatedItemIds = new Set(
         updatedItemIds.map((itemId) => toValidItemId(itemId)).filter((itemId) => itemId !== null),
       );
+      shouldAnimateRefreshHighlights = !isMarkerReplay;
     } else {
-      previousRefreshBaseItemIds = new Set();
-      refreshUpdatedItemIds = new Set();
+      resetRefreshVisualState();
     }
 
     setLoadedPostsCount(0);
@@ -719,6 +852,15 @@ export const createFeedView = ({ container, controller }) => {
       pendingTabType = null;
       syncTabVisualState();
     }
+
+    if (!isLiveRefresh) {
+      return undefined;
+    }
+
+    return {
+      updatedItemIds: [...refreshUpdatedItemIds],
+      previousItemIds: [...previousRefreshBaseItemIds],
+    };
   };
 
   /**
@@ -751,8 +893,7 @@ export const createFeedView = ({ container, controller }) => {
     pendingTabType = null;
     loadingTabType = 'top';
     currentRenderedItemIds = new Set();
-    previousRefreshBaseItemIds = new Set();
-    refreshUpdatedItemIds = new Set();
+    resetRefreshVisualState();
     syncTabVisualState();
   };
 
@@ -792,8 +933,7 @@ export const createFeedView = ({ container, controller }) => {
   const mount = () => {
     clearElement(container);
     currentRenderedItemIds = new Set();
-    previousRefreshBaseItemIds = new Set();
-    refreshUpdatedItemIds = new Set();
+    resetRefreshVisualState();
     setLoadedPostsCount(0);
 
     // Prefer shell-level sticky tabs when available, with in-view fallback for isolated mounts.
@@ -806,6 +946,10 @@ export const createFeedView = ({ container, controller }) => {
 
     listContainer = createItemsList();
     sentinel = createSentinel();
+    const refreshUtility = createRefreshUtilityBar();
+    refreshUtilityBar = refreshUtility.element;
+    refreshSummaryNotice = refreshUtility.notice;
+
     const scrollTopButton = createScrollTopButton();
     const handleScrollTopClick = () => {
       scrollViewportToTop();
@@ -816,11 +960,17 @@ export const createFeedView = ({ container, controller }) => {
     };
 
     if (hasCompleteShellTabs) {
-      appendChildren(container, [listContainer, sentinel, scrollTopButton]);
+      appendChildren(container, [refreshUtilityBar, listContainer, sentinel, scrollTopButton]);
       bindTabButtons(shellTabButtons);
     } else {
       const fallbackTabs = createTabNavigation();
-      appendChildren(container, [fallbackTabs.nav, listContainer, sentinel, scrollTopButton]);
+      appendChildren(container, [
+        fallbackTabs.nav,
+        refreshUtilityBar,
+        listContainer,
+        sentinel,
+        scrollTopButton,
+      ]);
       bindTabButtons(fallbackTabs.tabButtons);
     }
 
@@ -842,8 +992,9 @@ export const createFeedView = ({ container, controller }) => {
     cleanupScrollTopButtonListener = () => {};
     mountedTabButtons = [];
     currentRenderedItemIds = new Set();
-    previousRefreshBaseItemIds = new Set();
-    refreshUpdatedItemIds = new Set();
+    refreshUtilityBar = undefined;
+    refreshSummaryNotice = undefined;
+    resetRefreshVisualState();
 
     // Disconnect observer to prevent memory leaks.
     if (intersectionObserver) {
