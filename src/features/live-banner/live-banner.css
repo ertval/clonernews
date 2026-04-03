@@ -75,6 +75,15 @@
   text-wrap: balance;
 }
 
+/* Action row groups refresh and clear controls as one explicit decision cluster. */
+.live-banner__actions {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 /* The refresh button uses a tactile pill treatment so the manual action reads as intentional and safe. */
 .live-banner__refresh {
   position: relative;
@@ -121,6 +130,17 @@
   transform: translateY(0);
 }
 
+/* Clear action keeps the same shape while using a slightly quieter fill. */
+.live-banner__refresh--clear {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.live-banner__refresh--clear:hover {
+  border-color: rgba(255, 180, 92, 0.42);
+  background: rgba(255, 180, 92, 0.14);
+}
+
 /* Light mode lowers the glass intensity so the banner stays crisp instead of washed out. */
 @media (prefers-color-scheme: light) {
   .live-banner {
@@ -150,6 +170,11 @@
     background: rgba(217, 119, 6, 0.1);
   }
 
+  .live-banner__refresh--clear {
+    border-color: rgba(15, 23, 42, 0.16);
+    background: rgba(15, 23, 42, 0.04);
+  }
+
   .live-banner__refresh:hover {
     border-color: rgba(217, 119, 6, 0.38);
     background: rgba(217, 119, 6, 0.16);
@@ -166,6 +191,10 @@
   .live-banner {
     grid-template-columns: 1fr;
     padding: 0.95rem;
+  }
+
+  .live-banner__actions {
+    width: 100%;
   }
 
   .live-banner__refresh {

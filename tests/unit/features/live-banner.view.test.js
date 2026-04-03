@@ -24,12 +24,14 @@ describe('live-banner view', () => {
     const root = getByTestId(view.element, LIVE_BANNER_TEST_IDS.root);
     const message = getByTestId(view.element, LIVE_BANNER_TEST_IDS.message);
     const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
+    const clearButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.clearButton);
 
     expect(root?.hidden).toBe(true);
     expect(root?.getAttribute('role')).toBe('status');
     expect(root?.getAttribute('aria-live')).toBe('polite');
     expect(message?.textContent).toBe('');
     expect(refreshButton?.hidden).toBe(true);
+    expect(clearButton?.hidden).toBe(true);
 
     view.destroy();
   });
@@ -41,16 +43,20 @@ describe('live-banner view', () => {
     view.render({
       isVisible: true,
       updateCount: 3,
+      elapsedLabel: '12 seconds',
     });
 
     const root = getByTestId(view.element, LIVE_BANNER_TEST_IDS.root);
     const message = getByTestId(view.element, LIVE_BANNER_TEST_IDS.message);
     const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
+    const clearButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.clearButton);
 
     expect(root?.hidden).toBe(false);
-    expect(message?.textContent).toContain('Newest information: 3 updates available');
+    expect(message?.textContent).toContain('Newest information: 3 updates in the last 12 seconds');
     expect(refreshButton?.hidden).toBe(false);
     expect(refreshButton?.textContent).toBe('Refresh');
+    expect(clearButton?.hidden).toBe(false);
+    expect(clearButton?.textContent).toBe('Clear');
 
     view.destroy();
   });
@@ -78,6 +84,29 @@ describe('live-banner view', () => {
     view.destroy();
   });
 
+  it('calls onClear when the clear control is clicked', () => {
+    // Clear remains independent from refresh so users can dismiss the popup without reloading feed content.
+    const onClear = vi.fn();
+    const view = createLiveBannerView({ onClear });
+
+    view.render({
+      isVisible: true,
+      updateCount: 2,
+    });
+
+    const clearButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.clearButton);
+
+    clearButton?.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+      }),
+    );
+
+    expect(onClear).toHaveBeenCalledTimes(1);
+
+    view.destroy();
+  });
+
   it('rehides and clears stale banner content when rerendered as hidden', () => {
     // Hidden rerenders must clear prior text so old update counts are never re-announced accidentally.
     const view = createLiveBannerView();
@@ -94,10 +123,12 @@ describe('live-banner view', () => {
     const root = getByTestId(view.element, LIVE_BANNER_TEST_IDS.root);
     const message = getByTestId(view.element, LIVE_BANNER_TEST_IDS.message);
     const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
+    const clearButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.clearButton);
 
     expect(root?.hidden).toBe(true);
     expect(message?.textContent).toBe('');
     expect(refreshButton?.hidden).toBe(true);
+    expect(clearButton?.hidden).toBe(true);
 
     view.destroy();
   });

@@ -58,12 +58,16 @@ describe('post-detail view', () => {
 
     view.render(createLoadingPostDetailState());
 
+    const loadingIndicator = getByTestId(view.element, POST_DETAIL_TEST_IDS.loadingIndicator);
+
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.title)?.textContent).toBe(
       'Loading post…',
     );
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.status)?.textContent).toBe(
       'Fetching post details…',
     );
+    expect(view.element.classList.contains('post-detail--loading')).toBe(true);
+    expect(loadingIndicator?.hidden).toBe(false);
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.urlSection)?.hidden).toBe(true);
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.textSection)?.hidden).toBe(true);
 
@@ -84,14 +88,14 @@ describe('post-detail view', () => {
   });
 
   it('falls back to the feed route when no custom back callback is provided', () => {
-    // Returning to #/ is the smallest stable navigation target until Track B preserves feed tab and scroll state.
+    // Returning to #/feed/top keeps top-feed routing explicit and aligned with the tab route contract.
     window.location.hash = '#/item/42';
     const view = createPostDetailView();
     const backButton = getByTestId(view.element, POST_DETAIL_TEST_IDS.backButton);
 
     backButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(window.location.hash).toBe('#/');
+    expect(window.location.hash).toBe('#/feed/top');
 
     view.destroy();
   });
@@ -121,6 +125,8 @@ describe('post-detail view', () => {
     const metadata = getByTestId(view.element, POST_DETAIL_TEST_IDS.metadata);
     const urlSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.urlSection);
     const urlLink = getByTestId(view.element, POST_DETAIL_TEST_IDS.urlLink);
+    const status = getByTestId(view.element, POST_DETAIL_TEST_IDS.status);
+    const loadingIndicator = getByTestId(view.element, POST_DETAIL_TEST_IDS.loadingIndicator);
     const textSection = getByTestId(view.element, POST_DETAIL_TEST_IDS.textSection);
     const textBody = getByTestId(view.element, POST_DETAIL_TEST_IDS.textBody);
     const sanitizedImage = textBody?.querySelector('img');
@@ -133,6 +139,8 @@ describe('post-detail view', () => {
     expect(urlSection?.hidden).toBe(false);
     expect(urlLink?.textContent).toBe('https://example.com/story');
     expect(urlLink?.getAttribute('href')).toBe('https://example.com/story');
+    expect(status?.textContent).toBe('Done loading post details.');
+    expect(loadingIndicator?.classList.contains('post-detail__loading-indicator--done')).toBe(true);
     expect(textSection?.hidden).toBe(false);
     expect(textBody?.querySelector('strong')?.textContent).toBe('world');
     expect(textBody?.querySelector('script')).toBeNull();

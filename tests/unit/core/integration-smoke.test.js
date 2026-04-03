@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 describe('integration smoke: adapter + use-cases', () => {
-  it('fresh load fetches feed ids, batch-fetches items, and returns sorted newest-first output', async () => {
+  it('fresh load fetches feed ids, batch-fetches items, and preserves top feed API order', async () => {
     // Queue one feed-id response plus one payload for each requested story item.
     const fetchFn = createQueuedFetchMock({
       [topStoriesPath]: [[11, 12, 13, 14]],
@@ -108,8 +108,8 @@ describe('integration smoke: adapter + use-cases', () => {
 
     expect(result).toEqual(expect.objectContaining({ ok: true }));
     expect(result.data.hasMore).toBe(false);
-    // Equal timestamps for IDs 12 and 14 should be ordered by deterministic ID tie-break.
-    expect(result.data.items.map((item) => item.id)).toEqual([14, 12, 13, 11]);
+    // Top feed should keep Hacker News API ranking order for the requested page.
+    expect(result.data.items.map((item) => item.id)).toEqual([11, 12, 13, 14]);
 
     const requestedPaths = getRequestedPaths(fetchFn);
     // Feed list must be fetched once for the requested page calculation.

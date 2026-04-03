@@ -14,14 +14,20 @@ describe('router', () => {
 
     expect(router.parseRoute('#/')).toEqual({
       name: 'feed',
-      path: '/',
-      params: {},
+      path: '/feed/top',
+      params: { feedType: 'top' },
     });
 
     expect(router.parseRoute('#/item/42')).toEqual({
       name: 'item',
       path: '/item/42',
       params: { id: 42 },
+    });
+
+    expect(router.parseRoute('#/feed/poll')).toEqual({
+      name: 'feed',
+      path: '/feed/poll',
+      params: { feedType: 'poll' },
     });
   });
 
@@ -42,8 +48,8 @@ describe('router', () => {
 
     expect(routes.at(-1)).toEqual({
       name: 'feed',
-      path: '/',
-      params: {},
+      path: '/feed/top',
+      params: { feedType: 'top' },
     });
     expect(routes.some((route) => route.name === 'item' && route.params.id === 9)).toBe(true);
   });

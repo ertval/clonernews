@@ -10,8 +10,14 @@ import { createApp } from '../../src/main.js';
 // Route fixtures stay tiny so each test can focus on one transition contract at a time.
 const feedRoute = {
   name: 'feed',
-  path: '/',
-  params: {},
+  path: '/feed/top',
+  params: { feedType: 'top' },
+};
+
+const pollFeedRoute = {
+  name: 'feed',
+  path: '/feed/poll',
+  params: { feedType: 'poll' },
 };
 
 const itemRoute = {
@@ -72,6 +78,10 @@ const createFeedHarness = () => {
   const mount = vi.fn();
   const unmount = vi.fn();
   const selectTab = vi.fn(async () => {});
+  const refreshActiveTab = vi.fn(async (updatedItemIds = []) => ({
+    updatedItemIds,
+    previousItemIds: [101, 102],
+  }));
 
   const createFeedViewImpl = vi.fn(({ container }) => {
     const element = document.createElement('section');
@@ -85,7 +95,7 @@ const createFeedHarness = () => {
       element.remove();
     });
 
-    return { mount, unmount, selectTab };
+    return { mount, unmount, selectTab, refreshActiveTab };
   });
 
   return {
@@ -97,6 +107,7 @@ const createFeedHarness = () => {
       loadMorePage: vi.fn(),
     },
     mount,
+    refreshActiveTab,
     selectTab,
     unmount,
   };
@@ -241,6 +252,457 @@ describe('main app route wiring', () => {
     expect(liveBannerHarness.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('restores the selected feed tab from the initial route on refresh', async () => {
+    // Feed routes with a tab segment should apply that tab immediately after mount.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter(pollFeedRoute);
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenCalledWith('poll');
+
+    app.stop();
+  });
+
+  it('refreshes the currently selected New feed when the banner refresh action is clicked', async () => {
+    // New-feed refresh should trigger a second tab fetch so users immediately see the latest card state.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+    const mount = vi.fn();
+    const unmount = vi.fn();
+    const destroy = vi.fn();
+
+    // The test banner view surfaces an explicit refresh button that forwards click events to onRefresh.
+    const createLiveBannerViewImpl = vi.fn(({ onRefresh }) => {
+      const element = document.createElement('section');
+      const refreshButton = document.createElement('button');
+      refreshButton.type = 'button';
+      refreshButton.dataset.testid = 'live-banner-refresh';
+      refreshButton.addEventListener('click', () => {
+        onRefresh();
+      });
+      element.append(refreshButton);
+
+      return {
+        element,
+        render: vi.fn(),
+        destroy,
+      };
+    });
+
+    // The banner controller mock calls the shell-provided onRefresh callback during refresh().
+    const createLiveBannerControllerImpl = vi.fn(({ onRefresh }) => ({
+      mount,
+      unmount,
+      refresh: vi.fn(async () => onRefresh()),
+    }));
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: {
+        poll: vi.fn(async () => ({ ok: true, data: {} })),
+        subscribe: vi.fn(() => () => {}),
+      },
+      createLiveBannerViewImpl,
+      createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+
+    const refreshButton = featureContainer.querySelector('[data-testid="live-banner-refresh"]');
+    refreshButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+    expect(feedHarness.refreshActiveTab).toHaveBeenCalledTimes(1);
+
+    app.stop();
+  });
+
+  it('switches to New feed when banner refresh is clicked from a non-New tab', async () => {
+    // Refresh from non-New tabs should route behavior to New so updated posts are surfaced there.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const router = createFakeRouter(feedRoute);
+    const mount = vi.fn();
+    const unmount = vi.fn();
+    const destroy = vi.fn();
+    let updatesSubscriber = null;
+
+    const createLiveBannerViewImpl = vi.fn(({ onRefresh }) => {
+      const element = document.createElement('section');
+      const refreshButton = document.createElement('button');
+      refreshButton.type = 'button';
+      refreshButton.dataset.testid = 'live-banner-refresh';
+      refreshButton.addEventListener('click', () => {
+        onRefresh();
+      });
+      element.append(refreshButton);
+
+      return {
+        element,
+        render: vi.fn(),
+        destroy,
+      };
+    });
+
+    const createLiveBannerControllerImpl = vi.fn(({ onRefresh }) => ({
+      mount,
+      unmount,
+      refresh: vi.fn(async () => onRefresh()),
+      clear: vi.fn(async () => ({ ok: true, data: undefined })),
+    }));
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: {
+        poll: vi.fn(async () => ({ ok: true, data: {} })),
+        subscribe: vi.fn((callback) => {
+          updatesSubscriber = callback;
+          return () => {
+            updatesSubscriber = null;
+          };
+        }),
+      },
+      createLiveBannerViewImpl,
+      createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    updatesSubscriber?.({
+      newIds: [901, 902],
+      currentIds: [901, 902],
+      previousIds: [900],
+      polledAtMs: 10_000,
+      isFirstPoll: false,
+    });
+
+    const refreshButton = featureContainer.querySelector('[data-testid="live-banner-refresh"]');
+    refreshButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenNthCalledWith(1, 'top');
+    expect(feedHarness.selectTab).toHaveBeenNthCalledWith(
+      2,
+      'new',
+      expect.objectContaining({
+        isLiveRefresh: true,
+        updatedItemIds: [901, 902],
+      }),
+    );
+    expect(feedHarness.refreshActiveTab).not.toHaveBeenCalled();
+
+    app.stop();
+  });
+
+  it('clears pending updates from banner without refreshing feed when clear is clicked', async () => {
+    // Clear action should dismiss pending popup state without loading a feed tab.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const router = createFakeRouter(feedRoute);
+    let updatesSubscriber = null;
+
+    const createLiveBannerViewImpl = vi.fn(({ onClear }) => {
+      const element = document.createElement('section');
+      const clearButton = document.createElement('button');
+      clearButton.type = 'button';
+      clearButton.dataset.testid = 'live-banner-clear';
+      clearButton.addEventListener('click', () => {
+        onClear();
+      });
+      element.append(clearButton);
+
+      return {
+        element,
+        render: vi.fn(),
+        destroy: vi.fn(),
+      };
+    });
+
+    const clear = vi.fn(async () => ({ ok: true, data: undefined }));
+    const createLiveBannerControllerImpl = vi.fn(() => ({
+      mount: vi.fn(),
+      unmount: vi.fn(),
+      refresh: vi.fn(async () => ({ ok: true, data: undefined })),
+      clear,
+    }));
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: {
+        poll: vi.fn(async () => ({ ok: true, data: {} })),
+        subscribe: vi.fn((callback) => {
+          updatesSubscriber = callback;
+          return () => {
+            updatesSubscriber = null;
+          };
+        }),
+      },
+      createLiveBannerViewImpl,
+      createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    updatesSubscriber?.({
+      newIds: [701],
+      currentIds: [701],
+      previousIds: [],
+      polledAtMs: 12_000,
+      isFirstPoll: false,
+    });
+
+    const clearButton = featureContainer.querySelector('[data-testid="live-banner-clear"]');
+    clearButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushMicrotasks();
+
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
+    expect(feedHarness.refreshActiveTab).not.toHaveBeenCalled();
+
+    app.stop();
+  });
+
+  it('resets back to top feed when routing from another feed to /feed/top', async () => {
+    // Returning to top must actively re-select top so controller state cannot stay pinned to another tab.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+
+    router.emit(feedRoute);
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(2);
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('top');
+
+    app.stop();
+  });
+
+  it('returns from detail to the previously active feed route on back', async () => {
+    // Back from detail should preserve route context (for example /feed/new) instead of forcing top.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+
+    let backHandler = null;
+    const createPostDetailViewImpl = vi.fn(({ onBack }) => {
+      backHandler = onBack;
+      const element = document.createElement('section');
+      element.dataset.testid = 'fake-detail-view';
+
+      return {
+        element,
+        render: vi.fn(),
+        destroy: vi.fn(),
+      };
+    });
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      postDetailController: {
+        load: vi.fn(async () => ({ ok: false, error: 'Not found', reason: 'not-found' })),
+      },
+      createPostDetailViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+
+    router.emit(itemRoute);
+    await flushMicrotasks();
+
+    expect(typeof backHandler).toBe('function');
+
+    backHandler?.();
+
+    expect(router.navigate).toHaveBeenCalledWith('/feed/new');
+
+    app.stop();
+  });
+
+  it('returns from poll detail to poll feed on back', async () => {
+    // Poll detail back should respect the originating poll feed route.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/poll',
+      params: { feedType: 'poll' },
+    });
+
+    let backHandler = null;
+    const createPostDetailViewImpl = vi.fn(({ onBack }) => {
+      backHandler = onBack;
+      const element = document.createElement('section');
+      element.dataset.testid = 'fake-detail-view';
+
+      return {
+        element,
+        render: vi.fn(),
+        destroy: vi.fn(),
+      };
+    });
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      postDetailController: {
+        load: vi.fn(async () => ({ ok: false, error: 'Not found', reason: 'not-found' })),
+      },
+      createPostDetailViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('poll');
+
+    router.emit(itemRoute);
+    await flushMicrotasks();
+
+    backHandler?.();
+
+    expect(router.navigate).toHaveBeenCalledWith('/feed/poll');
+
+    app.stop();
+  });
+
+  it('restores prior feed scroll position when returning from detail to the same feed route', async () => {
+    // Returning to the same feed route should reuse the preserved feed DOM and restore the previous viewport offset.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+    const scrollToSpy = vi.fn();
+
+    Object.defineProperty(window, 'scrollTo', {
+      value: scrollToSpy,
+      configurable: true,
+      writable: true,
+    });
+
+    Object.defineProperty(window, 'scrollY', {
+      value: 640,
+      configurable: true,
+      writable: true,
+    });
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      postDetailController: {
+        load: vi.fn(async () => ({ ok: false, error: 'Not found', reason: 'not-found' })),
+      },
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(feedHarness.createFeedViewImpl).toHaveBeenCalledTimes(1);
+
+    router.emit(itemRoute);
+    await flushMicrotasks();
+
+    router.emit({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+    await flushMicrotasks();
+
+    expect(feedHarness.createFeedViewImpl).toHaveBeenCalledTimes(1);
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 640, left: 0, behavior: 'auto' });
+
+    app.stop();
+  });
+
   it('switches from detail to feed by unmounting the detail view and mounting the feed shell', async () => {
     // Routing from item to feed should clean up the detail view before the banner and feed are mounted.
     const featureContainer = createTestContainer();
@@ -366,9 +828,13 @@ describe('main app route wiring', () => {
     const newTab = document.querySelector('[data-testid="feed-tab-new"]');
     newTab?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(router.navigate).toHaveBeenCalledWith('/');
+    expect(router.navigate).toHaveBeenCalledWith('/feed/new');
 
-    router.emit(feedRoute);
+    router.emit({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
     await flushMicrotasks();
 
     expect(feedHarness.mount).toHaveBeenCalledTimes(1);

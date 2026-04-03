@@ -1,10 +1,12 @@
 // Hash routing keeps the app compatible with static hosting and avoids server-side rewrite requirements.
 const ROUTE_EVENT = 'routechange';
+const FEED_TYPES = new Set(['top', 'new', 'job', 'poll', 'ask', 'show']);
+const TOP_FEED_PATH = '/feed/top';
 
 // Normalize loose hash inputs into a consistent path form for the rest of the router.
 const normalizeHash = (value) => {
-  if (!value || value === '#') {
-    return '/';
+  if (!value || value === '#' || value === '#/') {
+    return TOP_FEED_PATH;
   }
 
   return value.startsWith('#') ? value.slice(1) || '/' : value;
@@ -17,8 +19,20 @@ const parseRoute = (hash) => {
   if (path === '/' || path === '') {
     return {
       name: 'feed',
-      path: '/',
-      params: {},
+      path: TOP_FEED_PATH,
+      params: { feedType: 'top' },
+    };
+  }
+
+  const feedMatch = path.match(/^\/feed\/(top|new|job|poll|ask|show)$/);
+
+  if (feedMatch && FEED_TYPES.has(feedMatch[1])) {
+    return {
+      name: 'feed',
+      path: `/feed/${feedMatch[1]}`,
+      params: {
+        feedType: feedMatch[1],
+      },
     };
   }
 
@@ -72,6 +86,10 @@ export const createHashRouter = ({ target = window } = {}) => {
 
   return {
     start() {
+      if (!target.location.hash || target.location.hash === '#' || target.location.hash === '#/') {
+        target.location.hash = `#${TOP_FEED_PATH}`;
+      }
+
       target.addEventListener('hashchange', handleHashChange);
       return emitRoute(target.location.hash, true);
     },
@@ -79,7 +97,10 @@ export const createHashRouter = ({ target = window } = {}) => {
       target.removeEventListener('hashchange', handleHashChange);
     },
     navigate(path) {
-      const nextHash = path.startsWith('#') ? path : `#${path.startsWith('/') ? path : `/${path}`}`;
+      const normalizedPath = path === '/' ? TOP_FEED_PATH : path;
+      const nextHash = normalizedPath.startsWith('#')
+        ? normalizedPath
+        : `#${normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`}`;
       target.location.hash = nextHash;
       return emitRoute(nextHash, true);
     },

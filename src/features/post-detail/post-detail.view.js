@@ -19,7 +19,7 @@ import { POST_DETAIL_RENDER_STATES } from './post-detail.render-state.js';
  */
 
 // The feed route is the smallest stable back target until Track B adds richer feed-state restoration.
-const FEED_ROUTE_HASH = '#/';
+const FEED_ROUTE_HASH = '#/feed/top';
 
 // Stable test IDs give future e2e coverage one authoritative place to target this feature.
 export const POST_DETAIL_TEST_IDS = Object.freeze({
@@ -27,6 +27,7 @@ export const POST_DETAIL_TEST_IDS = Object.freeze({
   backButton: 'post-detail-back',
   title: 'post-detail-title',
   status: 'post-detail-status',
+  loadingIndicator: 'post-detail-loading-indicator',
   metadata: 'post-detail-metadata',
   urlSection: 'post-detail-url-section',
   urlLabel: 'post-detail-url-label',
@@ -157,6 +158,31 @@ export const createPostDetailView = ({ onBack } = {}) => {
     },
   });
 
+  // Loading dots add clear activity feedback while the detail request is in-flight.
+  const loadingIndicator = createElement('div', {
+    className: 'post-detail__loading-indicator',
+    attributes: {
+      'data-testid': POST_DETAIL_TEST_IDS.loadingIndicator,
+      'aria-hidden': 'true',
+    },
+    children: [
+      createElement('span', {
+        className: 'post-detail__loading-dot post-detail__loading-dot--first',
+      }),
+      createElement('span', {
+        className: 'post-detail__loading-dot post-detail__loading-dot--second',
+      }),
+      createElement('span', {
+        className: 'post-detail__loading-dot post-detail__loading-dot--third',
+      }),
+    ],
+  });
+
+  // The status row keeps loading/done indicators aligned with status copy on one horizontal line.
+  const statusRow = createElement('div', {
+    className: 'post-detail__status-row',
+  });
+
   // Metadata stays mounted in all states so the final CSS can reserve one consistent layout slot.
   const metadata = createElement('p', {
     className: 'post-detail__metadata',
@@ -220,7 +246,8 @@ export const createPostDetailView = ({ onBack } = {}) => {
   // Static assembly happens once so later renders only update text and visibility instead of rebuilding nodes.
   urlSection.append(urlLabel, urlLink);
   textSection.append(textBody);
-  header.append(backButton, title, status, metadata);
+  statusRow.append(status, loadingIndicator);
+  header.append(backButton, title, statusRow, metadata);
   element.append(header, urlSection, textSection, pollView.element, commentsView.element);
   element.addEventListener('click', handleRootClick);
 
@@ -232,6 +259,8 @@ export const createPostDetailView = ({ onBack } = {}) => {
   const resetContent = () => {
     element.setAttribute('aria-labelledby', POST_DETAIL_TEST_IDS.title);
     element.removeAttribute('data-post-type');
+    element.classList.remove('post-detail--loading');
+    loadingIndicator.classList.remove('post-detail__loading-indicator--done');
     setText(metadata, '');
     setText(urlLink, '');
     urlLink.setAttribute('href', '#');
@@ -240,6 +269,9 @@ export const createPostDetailView = ({ onBack } = {}) => {
     pollView.hide();
     setVisibility(title, true);
     setVisibility(metadata, true);
+    setVisibility(statusRow, true);
+    setVisibility(status, true);
+    setVisibility(loadingIndicator, false);
     setVisibility(urlSection, false);
     setVisibility(textSection, false);
   };
@@ -247,9 +279,12 @@ export const createPostDetailView = ({ onBack } = {}) => {
   // Loading keeps the skeleton mounted while making the in-flight state obvious to users and tests.
   const renderLoading = () => {
     resetContent();
+    element.classList.add('post-detail--loading');
     setText(title, 'Loading post…');
     setText(status, 'Fetching post details…');
+    loadingIndicator.classList.remove('post-detail__loading-indicator--done');
     setVisibility(status, true);
+    setVisibility(loadingIndicator, true);
   };
 
   // Not-found shares the skeleton but uses empty-state language instead of implying a network failure.
@@ -324,8 +359,10 @@ export const createPostDetailView = ({ onBack } = {}) => {
     resetContent();
     element.dataset.postType = viewModel.type;
     setText(title, decodeHtmlEntities(viewModel.title));
-    setText(status, '');
-    setVisibility(status, false);
+    setText(status, 'Done loading post details.');
+    setVisibility(status, true);
+    loadingIndicator.classList.add('post-detail__loading-indicator--done');
+    setVisibility(loadingIndicator, true);
     setText(metadata, formatMetadata(viewModel));
 
     if (viewModel.type === 'story') {

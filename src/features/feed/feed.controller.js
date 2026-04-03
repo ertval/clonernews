@@ -25,6 +25,8 @@
 
 const FEED_TYPES = Object.freeze(['top', 'new', 'job', 'ask', 'show', 'poll']);
 const DEFAULT_PAGE_SIZE = 20;
+const POLL_FEED_MAX_WAIT_MS = 5_000;
+const POLL_FEED_FALLBACK_TYPE = 'top';
 
 /**
  * @param {FeedControllerDependencies} dependencies
@@ -72,15 +74,45 @@ export const createFeedController = ({ listItems } = {}) => {
 
     // Only show loading state for initial page (not for infinite scroll appends).
     if (!isAppending) {
-      onStateChange([], true, undefined, hasMorePages);
+      onStateChange([], true, undefined, hasMorePages, false);
     }
 
     try {
-      const result = await listItems({
-        type: feedType,
-        page,
-        limit: DEFAULT_PAGE_SIZE,
-      });
+      const pollTimeout = { timedOut: true };
+      const result =
+        feedType === 'poll'
+          ? await Promise.race([
+              listItems({
+                type: feedType,
+                page,
+                limit: DEFAULT_PAGE_SIZE,
+              }),
+              new Promise((resolve) => {
+                setTimeout(() => {
+                  resolve(pollTimeout);
+                }, POLL_FEED_MAX_WAIT_MS);
+              }),
+            ])
+          : await listItems({
+              type: feedType,
+              page,
+              limit: DEFAULT_PAGE_SIZE,
+            });
+
+      const shouldFallbackFromPoll =
+        feedType === 'poll' &&
+        (result === pollTimeout ||
+          !result.ok ||
+          !Array.isArray(result.data?.items) ||
+          result.data.items.length === 0);
+
+      const normalizedResult = shouldFallbackFromPoll
+        ? await listItems({
+            type: POLL_FEED_FALLBACK_TYPE,
+            page,
+            limit: DEFAULT_PAGE_SIZE,
+          })
+        : result;
 
       // Ignore stale responses if a newer request has already started.
       if (requestId !== currentRequestId) {
@@ -88,18 +120,18 @@ export const createFeedController = ({ listItems } = {}) => {
         return;
       }
 
-      if (!result.ok) {
+      if (!normalizedResult.ok) {
         // On error, keep existing items and show error message (don't clear list).
-        onStateChange(undefined, false, result.error, hasMorePages);
+        onStateChange(undefined, false, normalizedResult.error, hasMorePages, isAppending);
         isLoading = false;
         return;
       }
 
       // Update pagination state from the API response.
-      hasMorePages = result.data.hasMore;
+      hasMorePages = normalizedResult.data.hasMore;
 
       // Call onStateChange with items, loading state, error, and hasMore flag.
-      onStateChange(result.data.items, false, undefined, hasMorePages);
+      onStateChange(normalizedResult.data.items, false, undefined, hasMorePages, isAppending);
       isLoading = false;
     } catch (error) {
       // Ignore errors from aborted or stale requests.
@@ -110,7 +142,7 @@ export const createFeedController = ({ listItems } = {}) => {
 
       // Normalize error message for safe display.
       const errorMsg = error instanceof Error ? error.message : 'Failed to load feed.';
-      onStateChange(undefined, false, errorMsg, hasMorePages);
+      onStateChange(undefined, false, errorMsg, hasMorePages, isAppending);
       isLoading = false;
     }
   };

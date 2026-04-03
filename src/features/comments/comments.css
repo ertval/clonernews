@@ -70,13 +70,14 @@
 /* Each comment item derives its indentation from the depth variable supplied by the view layer. */
 .comments-tree__item {
   position: relative;
-  padding-inline-start: calc(var(--comment-depth, 0) * 1.25rem);
+  padding-inline-start: min(calc(var(--comment-depth, 0) * 1.25rem), 8rem);
 }
 
 /* Comment cards get a clear reading surface so nested threads remain readable deep into the tree. */
 .comments-tree__comment {
   display: grid;
   gap: 0.65rem;
+  min-width: 0;
   padding: 0.95rem 1rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-sm);
@@ -106,6 +107,11 @@
   align-items: baseline;
 }
 
+/* Header chips can contain long IDs, so each segment must be allowed to wrap. */
+.comments-tree__header > * {
+  min-width: 0;
+}
+
 /* Author names are emphasized because they are the primary metadata anchor for each comment. */
 .comments-tree__author {
   color: var(--color-text-strong);
@@ -119,6 +125,7 @@
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
 }
 
 /* Relative-time labels stay quieter so they support the author label instead of competing with it. */
@@ -132,6 +139,7 @@
   color: var(--color-text);
   font-size: 0.95rem;
   line-height: 1.65;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -164,6 +172,7 @@
 /* Code blocks get a darker slab so longer technical comments remain readable and scroll safely. */
 .comments-tree__body pre {
   margin: 1rem 0;
+  max-width: 100%;
   padding: 0.95rem 1rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: calc(var(--radius-sm) - 0.05rem);
@@ -268,7 +277,7 @@
   }
 
   .comments-tree__item {
-    padding-inline-start: calc(var(--comment-depth, 0) * 0.8rem);
+    padding-inline-start: min(calc(var(--comment-depth, 0) * 0.72rem), 3.3rem);
   }
 
   .comments-tree__comment {

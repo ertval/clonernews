@@ -84,6 +84,7 @@ describe('Feed Controller - Infinite Scroll', () => {
         false,
         undefined,
         true, // hasMore flag.
+        false,
       );
     });
 
@@ -120,6 +121,7 @@ describe('Feed Controller - Infinite Scroll', () => {
         false,
         undefined,
         true, // hasMore still true.
+        true,
       );
     });
   });
@@ -241,6 +243,7 @@ describe('Feed Controller - Infinite Scroll', () => {
         false,
         'Network error',
         expect.any(Boolean),
+        true,
       );
     });
   });

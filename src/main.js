@@ -29,11 +29,18 @@ import {
   setDocumentTitle,
 } from './shared/dom-helpers.js';
 import { createHashRouter } from './shared/router.js';
+import { Temporal } from '@js-temporal/polyfill';
 
 // The app title resets on route changes so both feed and detail screens share one stable baseline.
 const APP_TITLE = 'clonernews';
 const FEED_TAB_SELECTOR = '[data-feed-type]';
 const FEED_TYPES = new Set(['top', 'new', 'job', 'poll', 'ask', 'show']);
+const TOP_FEED_ROUTE_PATH = '/feed/top';
+const toFeedRoutePath = (feedType) => `/feed/${feedType}`;
+const toRouteFeedType = (route) => {
+  const routeFeedType = route?.params?.feedType;
+  return typeof routeFeedType === 'string' && FEED_TYPES.has(routeFeedType) ? routeFeedType : 'top';
+};
 
 // The feed controller keeps Track B isolated while still letting the shell supply concrete contracts.
 const createDefaultFeedController = () =>
@@ -58,6 +65,7 @@ const createDefaultPollUpdates = () =>
   });
 
 const ok = (data) => ({ ok: true, data });
+const toNowMs = () => Temporal.Now.instant().epochMilliseconds;
 
 /**
  * @param {{
@@ -96,15 +104,54 @@ export const createApp = ({
   let unsubscribeRoute = null;
   let cleanupHeaderTabs = () => {};
   let activeRouteToken = 0;
-  let activeFeedView = null;
   let pendingFeedType = null;
+  let lastFeedRoutePath = TOP_FEED_ROUTE_PATH;
+  let preservedFeedRoute = null;
+  let pendingLiveUpdateItemIds = new Set();
+  let pendingLiveUpdateSinceMs = null;
+  let refreshMarkersByFeedType = new Map();
+  let unsubscribeGlobalLiveUpdateTracking = null;
+
+  // Live-update tracking is app-global so feed route remounts preserve banner counters and pending ids.
+  const trackPendingLiveUpdates = (payload) => {
+    if (payload?.isFirstPoll === true) {
+      return;
+    }
+
+    const newIds = Array.isArray(payload?.newIds) ? payload.newIds : [];
+    const hadNoPendingUpdates = pendingLiveUpdateItemIds.size === 0;
+
+    for (const id of newIds) {
+      if (Number.isInteger(id) && id > 0) {
+        pendingLiveUpdateItemIds.add(id);
+      }
+    }
+
+    if (hadNoPendingUpdates && pendingLiveUpdateItemIds.size > 0) {
+      pendingLiveUpdateSinceMs = Number.isInteger(payload?.polledAtMs) ? payload.polledAtMs : toNowMs();
+      // Marker persistence expires once a new refresh popup cycle starts.
+      refreshMarkersByFeedType = new Map();
+    }
+  };
 
   // Route teardown stays centralized so feed, detail, and banner cleanup always happen together.
-  const clearCurrentRoute = () => {
+  const clearCurrentRoute = ({ preserveFeed = false } = {}) => {
+    if (preserveFeed && currentView?.kind === 'feed' && currentView.element) {
+      preservedFeedRoute = {
+        path: lastFeedRoutePath,
+        view: currentView,
+        element: currentView.element,
+        scrollY: typeof window !== 'undefined' ? window.scrollY ?? 0 : 0,
+      };
+
+      currentView = null;
+      replaceElementChildren(featureContainer);
+      return;
+    }
+
     currentView?.destroy?.();
     currentView?.unmount?.();
     currentView = null;
-    activeFeedView = null;
     replaceElementChildren(featureContainer);
   };
 
@@ -124,13 +171,7 @@ export const createApp = ({
         }
 
         pendingFeedType = feedType;
-
-        if (activeFeedView !== null) {
-          void activeFeedView.selectTab?.(feedType);
-          return;
-        }
-
-        router.navigate('/');
+        router.navigate(toFeedRoutePath(feedType));
       };
 
       button.addEventListener('click', handleClick);
@@ -148,10 +189,46 @@ export const createApp = ({
   };
 
   // Feed rendering composes the banner above the feed content without forcing either feature to know about the other.
-  const renderFeedRoute = () => {
+  const renderFeedRoute = (route) => {
     activeRouteToken += 1;
-    clearCurrentRoute();
     setDocumentTitle(APP_TITLE);
+
+    const routeFeedType = toRouteFeedType(route);
+    const nextFeedType = pendingFeedType ?? routeFeedType;
+    pendingFeedType = null;
+    const targetFeedRoutePath = toFeedRoutePath(nextFeedType);
+    // Preserve the active feed path so detail back-navigation can restore where the user came from.
+    lastFeedRoutePath = targetFeedRoutePath;
+
+    if (preservedFeedRoute && preservedFeedRoute.path === targetFeedRoutePath) {
+      clearCurrentRoute();
+      replaceElementChildren(featureContainer, preservedFeedRoute.element);
+      currentView = preservedFeedRoute.view;
+
+      const { scrollY } = preservedFeedRoute;
+      preservedFeedRoute = null;
+
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        queueMicrotask(() => {
+          try {
+            window.scrollTo({ top: scrollY, left: 0, behavior: 'auto' });
+          } catch {
+            window.scrollTo(0, scrollY);
+          }
+        });
+      }
+
+      return;
+    }
+
+    if (preservedFeedRoute) {
+      preservedFeedRoute.view.destroy?.();
+      preservedFeedRoute = null;
+    }
+
+    clearCurrentRoute();
+
+    let activeFeedType = nextFeedType ?? 'top';
 
     const feedRouteElement = createElement('section', {
       className: 'app-route app-route--feed',
@@ -177,6 +254,21 @@ export const createApp = ({
     appendChildren(feedRouteElement, [bannerContainer, feedContainer]);
     replaceElementChildren(featureContainer, feedRouteElement);
 
+    const feedView = createFeedViewImpl({
+      container: feedContainer,
+      controller: feedController,
+    });
+
+    const selectFeedTab = async (feedType, options) => {
+      activeFeedType = feedType;
+
+      if (options === undefined) {
+        return feedView.selectTab?.(feedType);
+      }
+
+      return feedView.selectTab?.(feedType, options);
+    };
+
     let bannerController = null;
 
     // The banner button simply reuses the controller refresh contract so the view stays decoupled from shell logic.
@@ -184,22 +276,66 @@ export const createApp = ({
       onRefresh: () => {
         void bannerController?.refresh();
       },
+      onClear: () => {
+        void bannerController?.clear();
+      },
     });
 
     bannerController = createLiveBannerControllerImpl({
       pollUpdates,
       view: bannerView,
-      onRefresh: async () => ok(undefined),
-    });
+      initialPendingUpdateIds: [...pendingLiveUpdateItemIds],
+      initialPendingSinceMs: pendingLiveUpdateSinceMs,
+      onRefresh: async () => {
+        const updatedItemIds = [...pendingLiveUpdateItemIds];
+        const markerReplay = refreshMarkersByFeedType.get('new');
+        let refreshSnapshot;
 
-    const feedView = createFeedViewImpl({
-      container: feedContainer,
-      controller: feedController,
-    });
+        // Refresh is always anchored to New so updated ids consistently surface at the top of the New stream.
+        if (typeof feedView.refreshActiveTab === 'function' && activeFeedType === 'new') {
+          refreshSnapshot = await feedView.refreshActiveTab(updatedItemIds);
+        } else {
+          refreshSnapshot = await selectFeedTab('new', {
+            isLiveRefresh: true,
+            updatedItemIds,
+            previousItemIds: Array.isArray(markerReplay?.previousItemIds)
+              ? markerReplay.previousItemIds
+              : [],
+          });
+        }
 
-    activeFeedView = feedView;
+        activeFeedType = 'new';
+        lastFeedRoutePath = toFeedRoutePath('new');
+
+        if (
+          refreshSnapshot &&
+          Array.isArray(refreshSnapshot.updatedItemIds) &&
+          refreshSnapshot.updatedItemIds.length > 0
+        ) {
+          refreshMarkersByFeedType.set('new', {
+            updatedItemIds: [...refreshSnapshot.updatedItemIds],
+            previousItemIds: Array.isArray(refreshSnapshot.previousItemIds)
+              ? [...refreshSnapshot.previousItemIds]
+              : [],
+          });
+        } else {
+          refreshMarkersByFeedType.delete('new');
+        }
+
+        pendingLiveUpdateItemIds = new Set();
+        pendingLiveUpdateSinceMs = null;
+        return ok(undefined);
+      },
+      onClear: async () => {
+        pendingLiveUpdateItemIds = new Set();
+        pendingLiveUpdateSinceMs = null;
+        return ok(undefined);
+      },
+    });
 
     currentView = {
+      kind: 'feed',
+      element: feedRouteElement,
       destroy() {
         bannerController?.unmount?.();
         bannerView.destroy?.();
@@ -211,23 +347,28 @@ export const createApp = ({
     bannerController.mount();
     feedView.mount();
 
-    const nextFeedType = pendingFeedType;
-    pendingFeedType = null;
-
-    if (nextFeedType !== null && nextFeedType !== 'top') {
-      void feedView.selectTab?.(nextFeedType);
+    if (nextFeedType !== null) {
+      const persistedRefreshMarkers = refreshMarkersByFeedType.get(nextFeedType);
+      const selectOptions = persistedRefreshMarkers
+        ? {
+            isLiveRefresh: true,
+            updatedItemIds: persistedRefreshMarkers.updatedItemIds,
+            previousItemIds: persistedRefreshMarkers.previousItemIds,
+            isMarkerReplay: true,
+          }
+        : undefined;
+      void selectFeedTab(nextFeedType, selectOptions);
     }
   };
 
-  // Item rendering mounts the detail skeleton immediately, then hydrates it once the controller resolves.
   const renderItemRoute = async (itemId) => {
     const routeToken = activeRouteToken + 1;
     activeRouteToken = routeToken;
-    clearCurrentRoute();
+    clearCurrentRoute({ preserveFeed: true });
 
     const view = createPostDetailViewImpl({
       onBack: () => {
-        router.navigate('/');
+        router.navigate(lastFeedRoutePath);
       },
     });
 
@@ -258,7 +399,7 @@ export const createApp = ({
       return;
     }
 
-    renderFeedRoute();
+    renderFeedRoute(route);
   };
 
   return {
@@ -266,6 +407,11 @@ export const createApp = ({
     start() {
       setDocumentTitle(APP_TITLE);
       bindHeaderFeedTabs();
+
+      if (typeof pollUpdates?.subscribe === 'function') {
+        unsubscribeGlobalLiveUpdateTracking = pollUpdates.subscribe(trackPendingLiveUpdates);
+      }
+
       const initialRoute = router.start();
       unsubscribeRoute = router.subscribe((event) => {
         handleRoute(event.detail);
@@ -279,8 +425,15 @@ export const createApp = ({
       cleanupHeaderTabs = () => {};
       unsubscribeRoute?.();
       unsubscribeRoute = null;
+      unsubscribeGlobalLiveUpdateTracking?.();
+      unsubscribeGlobalLiveUpdateTracking = null;
       router.stop();
       clearCurrentRoute();
+
+      if (preservedFeedRoute) {
+        preservedFeedRoute.view.destroy?.();
+        preservedFeedRoute = null;
+      }
     },
   };
 };
