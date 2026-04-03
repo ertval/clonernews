@@ -120,32 +120,6 @@
   padding: 0;
 }
 
-/* Refresh utility row keeps moved-to-top feedback close to the card list. */
-.feed__refresh-utility {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  width: min(72rem, calc(100% - 2rem));
-  margin: 0 auto 0.72rem;
-  padding: 0.62rem 0.78rem;
-  border: 1px solid rgba(255, 180, 92, 0.22);
-  border-radius: 0.82rem;
-  background:
-    linear-gradient(120deg, rgba(255, 180, 92, 0.12), rgba(255, 255, 255, 0.02) 52%),
-    rgba(255, 255, 255, 0.03);
-}
-
-/* Summary text is concise so users can quickly understand what refresh changed. */
-.feed__refresh-summary {
-  margin: 0;
-  color: var(--color-accent-soft);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-
 /* The loading panel creates a clear in-between screen while tab data is fetched. */
 .feed__loading-screen {
   position: relative;
@@ -641,13 +615,6 @@
     box-shadow: 0 16px 30px rgba(15, 23, 42, 0.06);
   }
 
-  .feed__refresh-utility {
-    border-color: rgba(217, 119, 6, 0.22);
-    background:
-      linear-gradient(120deg, rgba(217, 119, 6, 0.12), rgba(255, 255, 255, 0.03) 52%),
-      rgba(15, 23, 42, 0.02);
-  }
-
   .feed__scroll-top-button {
     border-color: rgba(217, 119, 6, 0.34);
     background: color-mix(in oklab, var(--color-surface-strong), rgba(217, 119, 6, 0.2));
@@ -704,7 +671,6 @@
 /* Tablet and phone widths get tighter outer gutters while keeping the centered stack. */
 @media (max-width: 48rem) {
   .feed__tabs,
-  .feed__refresh-utility,
   .feed__list,
   .feed__error,
   .feed__sentinel {
@@ -727,16 +693,6 @@
 
   .feed__loading-screen {
     padding-right: 3.5rem;
-  }
-
-  .feed__refresh-utility {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.55rem;
-  }
-
-  .feed__refresh-summary {
-    font-size: 0.77rem;
   }
 
   .feed-card {

@@ -346,6 +346,86 @@ describe('main app route wiring', () => {
     app.stop();
   });
 
+  it('switches to New feed when banner refresh is clicked from a non-New tab', async () => {
+    // Refresh from non-New tabs should route behavior to New so updated posts are surfaced there.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const router = createFakeRouter(feedRoute);
+    const mount = vi.fn();
+    const unmount = vi.fn();
+    const destroy = vi.fn();
+    let updatesSubscriber = null;
+
+    const createLiveBannerViewImpl = vi.fn(({ onRefresh }) => {
+      const element = document.createElement('section');
+      const refreshButton = document.createElement('button');
+      refreshButton.type = 'button';
+      refreshButton.dataset.testid = 'live-banner-refresh';
+      refreshButton.addEventListener('click', () => {
+        onRefresh();
+      });
+      element.append(refreshButton);
+
+      return {
+        element,
+        render: vi.fn(),
+        destroy,
+      };
+    });
+
+    const createLiveBannerControllerImpl = vi.fn(({ onRefresh }) => ({
+      mount,
+      unmount,
+      refresh: vi.fn(async () => onRefresh()),
+    }));
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: {
+        poll: vi.fn(async () => ({ ok: true, data: {} })),
+        subscribe: vi.fn((callback) => {
+          updatesSubscriber = callback;
+          return () => {
+            updatesSubscriber = null;
+          };
+        }),
+      },
+      createLiveBannerViewImpl,
+      createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    updatesSubscriber?.({
+      newIds: [901, 902],
+      currentIds: [901, 902],
+      previousIds: [900],
+      polledAtMs: 10_000,
+      isFirstPoll: false,
+    });
+
+    const refreshButton = featureContainer.querySelector('[data-testid="live-banner-refresh"]');
+    refreshButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenNthCalledWith(1, 'top');
+    expect(feedHarness.selectTab).toHaveBeenNthCalledWith(
+      2,
+      'new',
+      expect.objectContaining({
+        isLiveRefresh: true,
+        updatedItemIds: [901, 902],
+      }),
+    );
+    expect(feedHarness.refreshActiveTab).not.toHaveBeenCalled();
+
+    app.stop();
+  });
+
   it('resets back to top feed when routing from another feed to /feed/top', async () => {
     // Returning to top must actively re-select top so controller state cannot stay pinned to another tab.
     const featureContainer = createTestContainer();

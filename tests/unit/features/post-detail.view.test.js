@@ -58,12 +58,16 @@ describe('post-detail view', () => {
 
     view.render(createLoadingPostDetailState());
 
+    const loadingIndicator = getByTestId(view.element, POST_DETAIL_TEST_IDS.loadingIndicator);
+
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.title)?.textContent).toBe(
       'Loading post…',
     );
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.status)?.textContent).toBe(
       'Fetching post details…',
     );
+    expect(view.element.classList.contains('post-detail--loading')).toBe(true);
+    expect(loadingIndicator?.hidden).toBe(false);
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.urlSection)?.hidden).toBe(true);
     expect(getByTestId(view.element, POST_DETAIL_TEST_IDS.textSection)?.hidden).toBe(true);
 

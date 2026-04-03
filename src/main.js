@@ -285,29 +285,38 @@ export const createApp = ({
       initialPendingSinceMs: pendingLiveUpdateSinceMs,
       onRefresh: async () => {
         const updatedItemIds = [...pendingLiveUpdateItemIds];
+        const markerReplay = refreshMarkersByFeedType.get('new');
         let refreshSnapshot;
 
+        // Refresh is always anchored to New so updated ids consistently surface at the top of the New stream.
         if (typeof feedView.refreshActiveTab === 'function' && activeFeedType === 'new') {
           refreshSnapshot = await feedView.refreshActiveTab(updatedItemIds);
         } else {
-          refreshSnapshot = await selectFeedTab(activeFeedType);
+          refreshSnapshot = await selectFeedTab('new', {
+            isLiveRefresh: true,
+            updatedItemIds,
+            previousItemIds: Array.isArray(markerReplay?.previousItemIds)
+              ? markerReplay.previousItemIds
+              : [],
+          });
         }
 
-        if (activeFeedType === 'new') {
-          if (
-            refreshSnapshot &&
-            Array.isArray(refreshSnapshot.updatedItemIds) &&
-            refreshSnapshot.updatedItemIds.length > 0
-          ) {
-            refreshMarkersByFeedType.set(activeFeedType, {
-              updatedItemIds: [...refreshSnapshot.updatedItemIds],
-              previousItemIds: Array.isArray(refreshSnapshot.previousItemIds)
-                ? [...refreshSnapshot.previousItemIds]
-                : [],
-            });
-          } else {
-            refreshMarkersByFeedType.delete(activeFeedType);
-          }
+        activeFeedType = 'new';
+        lastFeedRoutePath = toFeedRoutePath('new');
+
+        if (
+          refreshSnapshot &&
+          Array.isArray(refreshSnapshot.updatedItemIds) &&
+          refreshSnapshot.updatedItemIds.length > 0
+        ) {
+          refreshMarkersByFeedType.set('new', {
+            updatedItemIds: [...refreshSnapshot.updatedItemIds],
+            previousItemIds: Array.isArray(refreshSnapshot.previousItemIds)
+              ? [...refreshSnapshot.previousItemIds]
+              : [],
+          });
+        } else {
+          refreshMarkersByFeedType.delete('new');
         }
 
         pendingLiveUpdateItemIds = new Set();
