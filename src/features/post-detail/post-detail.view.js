@@ -19,7 +19,7 @@ import { POST_DETAIL_RENDER_STATES } from './post-detail.render-state.js';
  */
 
 // The feed route is the smallest stable back target until Track B adds richer feed-state restoration.
-const FEED_ROUTE_HASH = '#/';
+const FEED_ROUTE_HASH = '#/feed/top';
 
 // Stable test IDs give future e2e coverage one authoritative place to target this feature.
 export const POST_DETAIL_TEST_IDS = Object.freeze({

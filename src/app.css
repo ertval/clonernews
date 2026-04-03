@@ -10,6 +10,7 @@
 :root {
   color-scheme: dark light;
   font-family: var(--font-body);
+  --app-footer-height: 2.3rem;
 }
 
 /* Layered gradients give the empty shell some depth without introducing extra DOM elements.
@@ -178,6 +179,7 @@ body {
   display: flex;
   flex-direction: column;
   width: 100%;
+  padding-bottom: var(--app-footer-height);
 }
 
 /* Feature containers are replaced by router, staying predictable across feed/detail swaps. */
@@ -196,6 +198,11 @@ body {
 
 /* Thin footer keeps authorship visible without competing with feature content. */
 .app-footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 110;
   border-top: 1px solid var(--color-border);
   background: color-mix(in oklab, var(--color-surface), transparent 20%);
   padding: 0.42rem 0.9rem;
@@ -341,6 +348,10 @@ body {
 
 /* Mobile breakpoint: 375px to 767px - Stack vertically and compact layout. */
 @media (max-width: 767px) {
+  :root {
+    --app-footer-height: 2.5rem;
+  }
+
   .app-header {
     display: flex;
     flex-direction: column;

@@ -34,7 +34,8 @@ import { createHashRouter } from './shared/router.js';
 const APP_TITLE = 'clonernews';
 const FEED_TAB_SELECTOR = '[data-feed-type]';
 const FEED_TYPES = new Set(['top', 'new', 'job', 'poll', 'ask', 'show']);
-const toFeedRoutePath = (feedType) => (feedType === 'top' ? '/' : `/feed/${feedType}`);
+const TOP_FEED_ROUTE_PATH = '/feed/top';
+const toFeedRoutePath = (feedType) => `/feed/${feedType}`;
 const toRouteFeedType = (route) => {
   const routeFeedType = route?.params?.feedType;
   return typeof routeFeedType === 'string' && FEED_TYPES.has(routeFeedType) ? routeFeedType : 'top';
@@ -150,6 +151,13 @@ export const createApp = ({
     clearCurrentRoute();
     setDocumentTitle(APP_TITLE);
 
+    const routeFeedType = toRouteFeedType(route);
+    const nextFeedType = pendingFeedType ?? routeFeedType;
+    pendingFeedType = null;
+    let activeFeedType = nextFeedType ?? 'top';
+    let pendingLiveUpdateItemIds = new Set();
+    let unsubscribeFeedUpdateTracking = null;
+
     const feedRouteElement = createElement('section', {
       className: 'app-route app-route--feed',
       attributes: {
@@ -174,6 +182,35 @@ export const createApp = ({
     appendChildren(feedRouteElement, [bannerContainer, feedContainer]);
     replaceElementChildren(featureContainer, feedRouteElement);
 
+    const feedView = createFeedViewImpl({
+      container: feedContainer,
+      controller: feedController,
+    });
+
+    const selectFeedTab = async (feedType) => {
+      activeFeedType = feedType;
+      await feedView.selectTab?.(feedType);
+    };
+
+    // Feed-local update tracking keeps card markers scoped to the currently mounted feed route.
+    const trackPendingFeedUpdates = (payload) => {
+      if (payload?.isFirstPoll === true) {
+        return;
+      }
+
+      const newIds = Array.isArray(payload?.newIds) ? payload.newIds : [];
+
+      for (const id of newIds) {
+        if (Number.isInteger(id) && id > 0) {
+          pendingLiveUpdateItemIds.add(id);
+        }
+      }
+    };
+
+    if (typeof pollUpdates?.subscribe === 'function') {
+      unsubscribeFeedUpdateTracking = pollUpdates.subscribe(trackPendingFeedUpdates);
+    }
+
     let bannerController = null;
 
     // The banner button simply reuses the controller refresh contract so the view stays decoupled from shell logic.
@@ -186,16 +223,24 @@ export const createApp = ({
     bannerController = createLiveBannerControllerImpl({
       pollUpdates,
       view: bannerView,
-      onRefresh: async () => ok(undefined),
-    });
+      onRefresh: async () => {
+        const updatedItemIds = [...pendingLiveUpdateItemIds];
 
-    const feedView = createFeedViewImpl({
-      container: feedContainer,
-      controller: feedController,
+        if (typeof feedView.refreshActiveTab === 'function' && activeFeedType === 'new') {
+          await feedView.refreshActiveTab(updatedItemIds);
+        } else {
+          await selectFeedTab(activeFeedType);
+        }
+
+        pendingLiveUpdateItemIds = new Set();
+        return ok(undefined);
+      },
     });
 
     currentView = {
       destroy() {
+        unsubscribeFeedUpdateTracking?.();
+        unsubscribeFeedUpdateTracking = null;
         bannerController?.unmount?.();
         bannerView.destroy?.();
         feedView.unmount?.();
@@ -206,16 +251,11 @@ export const createApp = ({
     bannerController.mount();
     feedView.mount();
 
-    const routeFeedType = toRouteFeedType(route);
-    const nextFeedType = pendingFeedType ?? routeFeedType;
-    pendingFeedType = null;
-
-    if (nextFeedType !== null && nextFeedType !== 'top') {
-      void feedView.selectTab?.(nextFeedType);
+    if (nextFeedType !== null) {
+      void selectFeedTab(nextFeedType);
     }
   };
 
-  // Item rendering mounts the detail skeleton immediately, then hydrates it once the controller resolves.
   const renderItemRoute = async (itemId) => {
     const routeToken = activeRouteToken + 1;
     activeRouteToken = routeToken;
@@ -223,7 +263,7 @@ export const createApp = ({
 
     const view = createPostDetailViewImpl({
       onBack: () => {
-        router.navigate('/');
+        router.navigate(TOP_FEED_ROUTE_PATH);
       },
     });
 

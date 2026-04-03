@@ -10,8 +10,8 @@ import { createApp } from '../../src/main.js';
 // Route fixtures stay tiny so each test can focus on one transition contract at a time.
 const feedRoute = {
   name: 'feed',
-  path: '/',
-  params: {},
+  path: '/feed/top',
+  params: { feedType: 'top' },
 };
 
 const pollFeedRoute = {
@@ -269,6 +269,109 @@ describe('main app route wiring', () => {
 
     expect(feedHarness.mount).toHaveBeenCalledTimes(1);
     expect(feedHarness.selectTab).toHaveBeenCalledWith('poll');
+
+    app.stop();
+  });
+
+  it('refreshes the currently selected New feed when the banner refresh action is clicked', async () => {
+    // New-feed refresh should trigger a second tab fetch so users immediately see the latest card state.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+    const mount = vi.fn();
+    const unmount = vi.fn();
+    const destroy = vi.fn();
+
+    // The test banner view surfaces an explicit refresh button that forwards click events to onRefresh.
+    const createLiveBannerViewImpl = vi.fn(({ onRefresh }) => {
+      const element = document.createElement('section');
+      const refreshButton = document.createElement('button');
+      refreshButton.type = 'button';
+      refreshButton.dataset.testid = 'live-banner-refresh';
+      refreshButton.addEventListener('click', () => {
+        onRefresh();
+      });
+      element.append(refreshButton);
+
+      return {
+        element,
+        render: vi.fn(),
+        destroy,
+      };
+    });
+
+    // The banner controller mock calls the shell-provided onRefresh callback during refresh().
+    const createLiveBannerControllerImpl = vi.fn(({ onRefresh }) => ({
+      mount,
+      unmount,
+      refresh: vi.fn(async () => onRefresh()),
+    }));
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: {
+        poll: vi.fn(async () => ({ ok: true, data: {} })),
+        subscribe: vi.fn(() => () => {}),
+      },
+      createLiveBannerViewImpl,
+      createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+
+    const refreshButton = featureContainer.querySelector('[data-testid="live-banner-refresh"]');
+    refreshButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(2);
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+
+    app.stop();
+  });
+
+  it('resets back to top feed when routing from another feed to /feed/top', async () => {
+    // Returning to top must actively re-select top so controller state cannot stay pinned to another tab.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
+
+    router.emit(feedRoute);
+    await flushMicrotasks();
+
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(2);
+    expect(feedHarness.selectTab).toHaveBeenLastCalledWith('top');
 
     app.stop();
   });

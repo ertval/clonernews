@@ -84,14 +84,14 @@ describe('post-detail view', () => {
   });
 
   it('falls back to the feed route when no custom back callback is provided', () => {
-    // Returning to #/ is the smallest stable navigation target until Track B preserves feed tab and scroll state.
+    // Returning to #/feed/top keeps top-feed routing explicit and aligned with the tab route contract.
     window.location.hash = '#/item/42';
     const view = createPostDetailView();
     const backButton = getByTestId(view.element, POST_DETAIL_TEST_IDS.backButton);
 
     backButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(window.location.hash).toBe('#/');
+    expect(window.location.hash).toBe('#/feed/top');
 
     view.destroy();
   });

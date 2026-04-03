@@ -105,7 +105,7 @@ data-testid: COMMENTS_TREE_TEST_IDS.parent
 How it is done: the recursive fetch attaches the parent ID to each nested comment and the view prints that parent reference.
 
 #### Does the UI notify the user when a certain post is updated?
-File name: src/core/use-cases/poll-updates.js, src/features/live-banner/live-banner.controller.js, src/features/live-banner/live-banner.view.js
+File name: src/core/use-cases/poll-updates.js, src/features/live-banner/live-banner.controller.js, src/features/live-banner/live-banner.view.js, src/main.js, src/features/feed/feed.view.js
 
 Critical snippet:
 ```js
@@ -113,9 +113,11 @@ const createPayload = (...)
 const poll = async () => {
 render(state)
 role: 'status'
+refreshActiveTab(updatedItemIds)
+toItemsWithRefreshPriority(items, updatedItemIds)
 ```
 
-How it is done: the updates use case diffs the live-data endpoint, publishes the result through a signal, and the banner renders an accessible notification.
+How it is done: the updates use case diffs the live-data endpoint, the banner announces update counts through an accessible live region, and pressing Refresh reloads New feed with changed items pushed to the top and marked as new or updated on the cards.
 
 #### Is the project using throttling to regulate the number of requests (every 5 seconds)?
 File name: src/core/use-cases/poll-updates.js, src/infra/throttle.js

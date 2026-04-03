@@ -153,4 +153,78 @@ describe('feed view url safety', () => {
     view.unmount();
     loadedCount.remove();
   });
+
+  it('renders right-side refresh markers for New feed cards after live refresh', async () => {
+    const container = document.createElement('section');
+    const initialNewItems = [
+      { id: 501, title: 'Old post', by: 'alice', time: 20 },
+      { id: 502, title: 'Will update', by: 'bob', time: 21 },
+    ];
+    const refreshedNewItems = [
+      { id: 501, title: 'Old post', by: 'alice', time: 20 },
+      { id: 503, title: 'Brand new post', by: 'carol', time: 22 },
+      { id: 502, title: 'Will update', by: 'bob', time: 23 },
+    ];
+    let switchCallCount = 0;
+    const controller = {
+      mount: vi.fn((onStateChange) => {
+        onStateChange([], false, undefined, true, false);
+      }),
+      switchTab: vi.fn(async (_tabType, onStateChange) => {
+        switchCallCount += 1;
+
+        if (switchCallCount === 1) {
+          onStateChange(initialNewItems, false, undefined, true, false);
+          return;
+        }
+
+        onStateChange(refreshedNewItems, false, undefined, true, false);
+      }),
+      unmount: vi.fn(),
+      loadMorePage: vi.fn(),
+    };
+
+    const view = createFeedView({ container, controller });
+    view.mount();
+
+    await view.selectTab('new');
+    await view.refreshActiveTab([502, 503]);
+
+    const updatedMarker = getByTestId(container, 'feed-card-refresh-marker-502');
+    const newMarker = getByTestId(container, 'feed-card-refresh-marker-503');
+    const unchangedMarker = getByTestId(container, 'feed-card-refresh-marker-501');
+    const orderedCardIds = [...container.querySelectorAll('[data-testid^="feed-card-"][data-item-id]')].map((card) =>
+      Number(card.getAttribute('data-item-id')),
+    );
+
+    expect(updatedMarker?.classList.contains('feed-card__refresh-marker--updated')).toBe(true);
+    expect(newMarker?.classList.contains('feed-card__refresh-marker--new')).toBe(true);
+    expect(unchangedMarker).toBeNull();
+    expect(orderedCardIds.slice(0, 2)).toEqual([503, 502]);
+
+    view.unmount();
+  });
+
+  it('renders a floating back-to-top button that resets scroll positions', () => {
+    const container = document.createElement('section');
+    const controller = createControllerMock([
+      { id: 601, title: 'Story for top button', by: 'alice', time: 50 },
+    ]);
+
+    const view = createFeedView({ container, controller });
+    view.mount();
+
+    const topButton = getByTestId(container, 'feed-scroll-top-button');
+
+    document.documentElement.scrollTop = 420;
+    document.body.scrollTop = 420;
+
+    topButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(topButton).not.toBeNull();
+    expect(document.documentElement.scrollTop).toBe(0);
+    expect(document.body.scrollTop).toBe(0);
+
+    view.unmount();
+  });
 });
