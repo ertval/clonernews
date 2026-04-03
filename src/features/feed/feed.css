@@ -1,201 +1,388 @@
 /*
- * Feed view styles using BEM naming.
- * Includes tab navigation, story cards, skeleton loaders, and error states.
+ * Feed styles keep the homepage on the same centered editorial track as the detail page and live banner.
+ * Public API: Class names in this file are owned by feed.view.js only.
+ * Constraints: The feed has no extra wrapper element, so tabs and list widths are constrained directly here.
  */
 
+/* The tab rail becomes a centered glass surface so section switching matches the rest of the app shell. */
 .feed__tabs {
+  position: relative;
   display: flex;
-  gap: var(--space-xs);
-  padding: var(--space-md);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  width: min(72rem, calc(100% - 2rem));
+  margin: clamp(0.9rem, 2vw, 1.35rem) auto 1rem;
+  padding: 0.8rem;
+  border: 1px solid rgba(255, 180, 92, 0.18);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(135deg, rgba(255, 180, 92, 0.14), transparent 38%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 28%),
+    var(--color-surface-strong);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(14px);
+  overflow: clip;
 }
 
+/* A thin accent line keeps the tabs visually connected to the live banner and detail header. */
+.feed__tabs::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 0.18rem;
+  background: linear-gradient(90deg, var(--color-accent), rgba(255, 180, 92, 0));
+  opacity: 0.82;
+}
+
+/* Tab buttons use warm pill styling so they no longer read like unstyled browser controls. */
 .feed__tab-button {
-  padding: var(--space-sm) var(--space-md);
-  background: transparent;
-  border: 2px solid transparent;
-  color: var(--color-text-muted);
-  font-size: 0.95rem;
-  font-weight: 500;
+  position: relative;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.72rem 1rem;
+  border: 1px solid rgba(255, 180, 92, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 180, 92, 0.08);
+  color: var(--color-accent-soft);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: all 0.2s ease;
-  border-radius: 4px;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
 }
 
+/* Hover feedback gives the tabs a clearer interactive state without overwhelming the page. */
 .feed__tab-button:hover {
-  background: rgba(255, 180, 92, 0.1);
+  transform: translateY(-1px);
+  border-color: rgba(255, 180, 92, 0.34);
+  background: rgba(255, 180, 92, 0.16);
   color: var(--color-text-strong);
+  box-shadow: 0 10px 24px rgba(255, 180, 92, 0.12);
 }
 
-.feed__tab-button[data-feed-type="top"]:hover,
-.feed__tab-button[data-feed-type="new"]:hover,
-.feed__tab-button[data-feed-type="job"]:hover {
-  border-bottom-color: var(--color-accent);
+/* Keyboard focus stays visible and consistent with the rest of the feature surfaces. */
+.feed__tab-button:focus-visible,
+.feed-card__title a:focus-visible {
+  outline: 2px solid rgba(255, 180, 92, 0.78);
+  outline-offset: 3px;
 }
 
+/* The story list inherits the same centered measure as the tabs so the page stops hugging one side. */
 .feed__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-md);
+  display: grid;
+  gap: clamp(0.95rem, 1.8vw, 1.25rem);
+  width: min(72rem, calc(100% - 2rem));
+  margin: 0 auto clamp(2rem, 4vw, 3rem);
+  padding: 0;
 }
 
-/* Story card styling */
+/* Story cards use the shared glass-card treatment to align the feed with the rest of the palette. */
 .feed-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-md);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  transition: box-shadow 0.2s ease;
+  position: relative;
+  display: grid;
+  gap: 0.78rem;
+  padding: clamp(1rem, 2vw, 1.3rem);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(135deg, rgba(255, 180, 92, 0.08), transparent 44%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 24%),
+    var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(12px);
+  overflow: clip;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
   cursor: pointer;
 }
 
-.feed-card:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+/* The top rule gives each card a subtle editorial edge without competing with the title. */
+.feed-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 0.16rem;
+  background: linear-gradient(90deg, rgba(255, 180, 92, 0.84), rgba(255, 180, 92, 0));
+  opacity: 0.82;
 }
 
+/* Hover lift increases hierarchy between cards now that the feed has more vertical rhythm. */
+.feed-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 180, 92, 0.2);
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.24);
+}
+
+/* Titles use the display font so they lead the eye before the quieter metadata row. */
 .feed-card__title {
   margin: 0;
-  font-size: 1.1rem;
-  font-weight: 600;
-  line-height: 1.4;
   color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.8vw, 1.55rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
   word-break: break-word;
 }
 
+/* Title links inherit the card typography so external stories stop rendering in browser-default blue. */
+.feed-card__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Link hover keeps the accent restrained while still reinforcing clickability. */
+.feed-card__title a:hover {
+  color: var(--color-accent-soft);
+}
+
+/* Metadata is intentionally fainter so the title remains the first thing the eye reads. */
 .feed-card__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm);
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
+  gap: 0.55rem 0.8rem;
+  color: color-mix(in srgb, var(--color-text-muted) 84%, transparent);
+  font-size: 0.84rem;
 }
 
+/* Each metadata token becomes a compact capsule so the row feels organized without looking loud. */
 .feed-card__score,
 .feed-card__author,
 .feed-card__time,
 .feed-card__comments {
   display: inline-flex;
   align-items: center;
+  gap: 0.42rem;
+  padding: 0.34rem 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
 }
 
+/* Score gets a little extra warmth because it is the most useful scan target after the title. */
+.feed-card__score {
+  border-color: rgba(255, 180, 92, 0.18);
+  background: rgba(255, 180, 92, 0.08);
+  color: var(--color-accent-soft);
+}
+
+/* The score marker replaces emoji with a cleaner accent dot that fits the established system. */
 .feed-card__score::before {
-  content: "⬆ ";
-  margin-right: 4px;
-  color: var(--color-accent);
-  font-weight: 600;
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 0 0.18rem rgba(255, 180, 92, 0.14);
 }
 
-.feed-card__author::before {
-  content: "👤 ";
-  margin-right: 4px;
-}
-
-.feed-card__time::before {
-  content: "🕐 ";
-  margin-right: 4px;
-}
-
+/* Secondary metadata pills use a smaller neutral dot so the row stays readable but quieter than the title. */
+.feed-card__author::before,
+.feed-card__time::before,
 .feed-card__comments::before {
-  content: "💬 ";
-  margin-right: 4px;
+  content: "";
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-muted) 82%, transparent);
 }
 
-/* Skeleton loading state */
+/* Skeleton cards keep their size while reducing visual noise during the loading state. */
 .feed-card--skeleton {
+  min-height: 8rem;
   animation: pulse 1.5s ease-in-out infinite;
 }
 
+/* The loading pulse stays subtle so the feed does not flash aggressively. */
 @keyframes pulse {
   0% {
     opacity: 1;
   }
+
   50% {
-    opacity: 0.5;
+    opacity: 0.56;
   }
+
   100% {
     opacity: 1;
   }
 }
 
+/* Skeleton titles mimic the real title width so loading cards preserve layout rhythm. */
 .feed-card--skeleton .feed-card__title {
-  height: 1.4rem;
+  width: min(36rem, 80%);
+  min-height: 1.65rem;
+  border-radius: 0.45rem;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
   color: transparent;
 }
 
+/* Skeleton metadata spacing stays aligned with the real pill row. */
 .feed-card--skeleton .feed-card__meta {
-  gap: var(--space-md);
+  gap: 0.55rem 0.8rem;
 }
 
+/* Skeleton pills stay compact so the placeholder reads like the finished card structure. */
 .feed-card--skeleton .feed-card__score,
 .feed-card--skeleton .feed-card__author,
 .feed-card--skeleton .feed-card__time,
 .feed-card--skeleton .feed-card__comments {
-  height: 0.85rem;
-  width: 80px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+  min-height: 1.8rem;
+  width: 7.25rem;
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.08);
   color: transparent;
 }
 
-/* Error state */
+/* Pseudo markers are hidden in the skeleton so the loading state stays clean. */
+.feed-card--skeleton .feed-card__score::before,
+.feed-card--skeleton .feed-card__author::before,
+.feed-card--skeleton .feed-card__time::before,
+.feed-card--skeleton .feed-card__comments::before {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Errors use the same centered width so failure states do not break the page rhythm. */
 .feed__error {
+  width: min(72rem, calc(100% - 2rem));
+  margin: 0 auto clamp(2rem, 4vw, 3rem);
   padding: var(--space-lg);
-  background: rgba(220, 53, 69, 0.08);
-  border: 1px solid rgba(220, 53, 69, 0.3);
-  border-radius: 6px;
-  color: #dc3545;
+  border: 1px solid rgba(220, 53, 69, 0.28);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(180deg, rgba(220, 53, 69, 0.08), transparent 28%),
+    rgba(220, 53, 69, 0.05);
+  color: #fda4af;
   text-align: center;
 }
 
+/* Error copy spacing keeps the two lines visually grouped. */
 .feed__error p {
   margin: var(--space-sm) 0;
 }
 
+/* Hint text stays slightly quieter than the primary error sentence. */
 .feed__error-hint {
+  opacity: 0.82;
   font-size: 0.9rem;
-  opacity: 0.8;
 }
 
-/* Sentinel element for infinite scroll (hidden, below feed list) */
+/* The sentinel shares the feed width so infinite-scroll observation happens inside the same centered column. */
 .feed__sentinel {
-  width: 100%;
+  width: min(72rem, calc(100% - 2rem));
   height: 1px;
-  opacity: 0;
+  margin: 0 auto;
+  visibility: hidden;
   pointer-events: none;
 }
 
-/* Responsive layout */
-@media (max-width: 640px) {
+/* Light mode lowers the glass intensity so cards stay crisp against the brighter shell. */
+@media (prefers-color-scheme: light) {
   .feed__tabs {
-    gap: var(--space-xs);
-    padding: var(--space-sm);
-    overflow-x: auto;
+    border-color: rgba(217, 119, 6, 0.18);
+    background:
+      linear-gradient(135deg, rgba(217, 119, 6, 0.12), transparent 38%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.96), transparent 32%),
+      var(--color-surface-strong);
+    box-shadow: 0 18px 34px rgba(15, 23, 42, 0.08);
   }
 
   .feed__tab-button {
-    padding: var(--space-xs) var(--space-sm);
-    font-size: 0.9rem;
-    white-space: nowrap;
+    border-color: rgba(217, 119, 6, 0.18);
+    background: rgba(217, 119, 6, 0.08);
   }
 
-  .feed__list {
-    gap: var(--space-sm);
-    padding: var(--space-sm);
+  .feed__tab-button:hover {
+    border-color: rgba(217, 119, 6, 0.3);
+    background: rgba(217, 119, 6, 0.14);
+    box-shadow: 0 10px 22px rgba(217, 119, 6, 0.1);
   }
 
   .feed-card {
-    padding: var(--space-sm);
+    border-color: rgba(15, 23, 42, 0.08);
+    background:
+      linear-gradient(135deg, rgba(217, 119, 6, 0.06), transparent 44%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.94), transparent 30%),
+      var(--color-surface);
+    box-shadow: 0 16px 30px rgba(15, 23, 42, 0.06);
+  }
+
+  .feed-card:hover {
+    box-shadow: 0 18px 36px rgba(15, 23, 42, 0.08);
+  }
+
+  .feed-card__score,
+  .feed-card__author,
+  .feed-card__time,
+  .feed-card__comments {
+    border-color: rgba(15, 23, 42, 0.08);
+    background: rgba(15, 23, 42, 0.03);
+  }
+
+  .feed-card__score {
+    border-color: rgba(217, 119, 6, 0.18);
+    background: rgba(217, 119, 6, 0.08);
+  }
+
+  .feed-card--skeleton .feed-card__title,
+  .feed-card--skeleton .feed-card__score,
+  .feed-card--skeleton .feed-card__author,
+  .feed-card--skeleton .feed-card__time,
+  .feed-card--skeleton .feed-card__comments {
+    background: rgba(15, 23, 42, 0.08);
+  }
+}
+
+/* Tablet and phone widths get tighter outer gutters while keeping the centered stack. */
+@media (max-width: 48rem) {
+  .feed__tabs,
+  .feed__list,
+  .feed__error,
+  .feed__sentinel {
+    width: min(72rem, calc(100% - 1rem));
+  }
+
+  .feed__tabs {
+    gap: 0.6rem;
+    padding: 0.7rem;
+  }
+}
+
+/* Small screens keep the pills readable by tightening spacing and allowing metadata to stack more easily. */
+@media (max-width: 40rem) {
+  .feed__tab-button {
+    min-height: 2.55rem;
+    padding-inline: 0.82rem;
+    font-size: 0.76rem;
+  }
+
+  .feed-card {
+    gap: 0.7rem;
+    padding: 0.95rem;
+  }
+
+  .feed-card__title {
+    font-size: 1.15rem;
   }
 
   .feed-card__meta {
-    flex-direction: column;
-    gap: 4px;
+    gap: 0.45rem 0.55rem;
+    font-size: 0.8rem;
   }
 }

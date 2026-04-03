@@ -273,6 +273,37 @@ describe('Feed View - Infinite Scroll', () => {
       const skeletons = container.querySelectorAll('[data-testid="skeleton-card"]');
       expect(skeletons.length).toBeGreaterThan(0); // Multiple skeleton loaders shown.
     });
+
+    it('replaces initial skeletons with real stories after the first page resolves', () => {
+      const view = createFeedView({ container, controller: mockController });
+
+      let onStateChange;
+      mockController.mount.mockImplementation((callback) => {
+        onStateChange = callback;
+      });
+
+      view.mount();
+
+      // The initial loading state should render placeholder cards into the empty list.
+      onStateChange(undefined, true, undefined, true);
+
+      const initialSkeletons = container.querySelectorAll('[data-testid="skeleton-card"]');
+      expect(initialSkeletons.length).toBeGreaterThan(0);
+
+      // The first resolved page should replace placeholders instead of appending after them.
+      onStateChange(
+        [{ id: 1, title: 'Story 1', by: 'user1', time: 1000, score: 10, descendants: 5 }],
+        false,
+        undefined,
+        true,
+      );
+
+      const remainingSkeletons = container.querySelectorAll('[data-testid="skeleton-card"]');
+      const renderedCards = container.querySelectorAll('[data-testid^="feed-card-"]');
+
+      expect(remainingSkeletons.length).toBe(0);
+      expect(renderedCards.length).toBe(1);
+    });
   });
 
   describe('Cleanup on unmount', () => {

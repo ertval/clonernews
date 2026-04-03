@@ -87,6 +87,8 @@ export const createLiveBannerController = ({
 } = {}) => {
   // Mount tracking keeps repeated mount calls from creating duplicate subscriptions or timers.
   let isMounted = false;
+  // Pending update ids stay latched so the banner remains visible until the user explicitly refreshes.
+  let pendingUpdateIds = new Set();
   // The unsubscribe handle is stored so unmount can detach from the live-update stream cleanly.
   let unsubscribe = null;
   // The interval identifier is stored so timer cleanup stays deterministic on unmount.
@@ -109,16 +111,22 @@ export const createLiveBannerController = ({
       return;
     }
 
-    // Only positive diff counts represent actionable fresh updates for the user.
-    const updateCount = Array.isArray(payload?.newIds) ? payload.newIds.length : 0;
+    // Only array payloads contribute new unseen ids to the latched pending-update state.
+    const newIds = Array.isArray(payload?.newIds) ? payload.newIds : [];
 
-    if (!isPositiveInteger(updateCount)) {
+    // Newly discovered ids are merged into the pending set so later empty polls do not dismiss the banner.
+    for (const id of newIds) {
+      pendingUpdateIds.add(id);
+    }
+
+    // The banner stays hidden until there is at least one unseen pending update.
+    if (!isPositiveInteger(pendingUpdateIds.size)) {
       render(HIDDEN_BANNER_STATE);
       return;
     }
 
-    // The view receives only the minimal visible/hidden contract, not the raw update payload.
-    render(createVisibleBannerState(updateCount));
+    // The view only needs the aggregated unseen-update count, not the raw poll payload history.
+    render(createVisibleBannerState(pendingUpdateIds.size));
   };
 
   const runPollTick = () => {
@@ -146,6 +154,8 @@ export const createLiveBannerController = ({
       }
 
       isMounted = true;
+      // Fresh mounts always begin with an empty unseen-update state.
+      pendingUpdateIds = new Set();
       render(HIDDEN_BANNER_STATE);
 
       if (typeof pollUpdates?.subscribe === 'function') {
@@ -171,6 +181,8 @@ export const createLiveBannerController = ({
 
         // Void refresh callbacks are treated as success so shell integrations can stay lightweight.
         if (refreshResult === undefined || isOkResult(refreshResult)) {
+          // Successful refresh acknowledges every pending update currently surfaced by the banner.
+          pendingUpdateIds = new Set();
           render(HIDDEN_BANNER_STATE);
           return ok(undefined);
         }
@@ -189,6 +201,8 @@ export const createLiveBannerController = ({
       }
 
       isMounted = false;
+      // Unmount clears latched update state so remounts start from a clean baseline.
+      pendingUpdateIds = new Set();
 
       if (pollTimerId !== null) {
         clearInterval(pollTimerId);

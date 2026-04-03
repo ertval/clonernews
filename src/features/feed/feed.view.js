@@ -3,8 +3,9 @@
  * Public API: createFeedView({ container, controller }) mounts and manages DOM updates.
  * Implementation notes: IntersectionObserver tracks sentinel element for page loads; uses DocumentFragment
  * for batch DOM insertions; observer cleanup prevents memory leaks; loading flag prevents duplicate requests.
- */
+*/
 
+import './feed.css';
 import { appendChildren, clearElement, createElement } from '../../shared/dom-helpers.js';
 import { formatRelativeTime } from '../../shared/time-format.js';
 
@@ -344,8 +345,11 @@ export const createFeedView = ({ container, controller }) => {
 
     // Items present: render or append them.
     if (Array.isArray(items)) {
+      // Only previously rendered story cards should trigger append behavior; skeletons and errors should be replaced.
+      const hasRenderedStories = listContainer.querySelector('[data-item-id]') !== null;
+
       // For initial page, items are already filtered by controller; replace list.
-      if (listContainer.children.length === 0) {
+      if (!hasRenderedStories) {
         renderStoryCards(listContainer, items);
       } else {
         // For appended pages, add to existing list via DocumentFragment.

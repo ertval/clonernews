@@ -23,6 +23,11 @@
   isolation: isolate;
 }
 
+/* Hidden state must explicitly restore display:none so the shell does not reserve a blank row. */
+.live-banner[hidden] {
+  display: none;
+}
+
 /* The top accent rule makes the banner read like a live wire instead of another neutral content card. */
 .live-banner::before {
   content: "";

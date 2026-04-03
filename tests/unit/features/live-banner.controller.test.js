@@ -170,6 +170,42 @@ describe('live-banner controller', () => {
     controller.unmount();
   });
 
+  it('keeps the banner visible after later zero-diff polls until refresh clears pending updates', () => {
+    // Once updates are announced, later polls without diffs should not silently dismiss the pending refresh action.
+    const pollUpdatesHarness = createPollUpdatesHarness();
+    const view = createViewHarness();
+    const controller = createLiveBannerController({
+      pollUpdates: pollUpdatesHarness.pollUpdates,
+      view,
+      onRefresh: vi.fn(async () => ok(undefined)),
+    });
+
+    controller.mount();
+    pollUpdatesHarness.emit(
+      createPollPayload({
+        newIds: [820, 821],
+        currentIds: [810, 811, 820, 821],
+        previousIds: [810, 811],
+        isFirstPoll: false,
+      }),
+    );
+
+    expect(view.render).toHaveBeenLastCalledWith(createVisibleBannerState(2));
+
+    pollUpdatesHarness.emit(
+      createPollPayload({
+        newIds: [],
+        currentIds: [810, 811, 820, 821],
+        previousIds: [810, 811, 820, 821],
+        isFirstPoll: false,
+      }),
+    );
+
+    expect(view.render).toHaveBeenLastCalledWith(createVisibleBannerState(2));
+
+    controller.unmount();
+  });
+
   it('resets the banner after refresh completes', async () => {
     // Refresh should clear the visible update count so the same diff is not presented as still pending.
     const pollUpdatesHarness = createPollUpdatesHarness();
