@@ -3,12 +3,15 @@
 ## Required checks
 
 - [x] I read AGENTS.md and the agentic workflow guide.
+- [x] I ran npm run ci:quality locally.
+- [x] I ran npm run ci:policy against a PR body file in docs/pr-messages/.
 - [x] I ran the applicable local checks for this change.
 - [x] I listed the audit IDs affected by this change.
 - [x] I checked security sinks and trust boundaries.
 - [x] I checked architecture boundaries.
 - [x] I checked dependency and lockfile impact.
 - [x] I requested human review.
+- [x] I stored this PR body under docs/pr-messages/.
 
 ## Layer boundary confirmation
 
@@ -30,6 +33,8 @@
 - This matrix is the bridge used by QA and PR reviews to verify that every audit question has test coverage ownership.
 
 ## Tests
+- `npm run ci:quality` passed.
+- `npm run ci:policy -- --file docs/pr-messages/TA-6.md` passed.
 - `npm run check` passed.
 - `npm test` passed.
 - `npm test -- tests/e2e/audit` is not executable yet because TA-7/TA-8 e2e specs are not added in this branch.

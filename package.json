@@ -5,12 +5,18 @@
   "type": "module",
   "description": "A polished Hacker News client built with vanilla JavaScript and Vite.",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --open /",
     "build": "vite build",
     "preview": "vite preview",
     "check": "biome check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "ci:guards": "node ./scripts/ci-guards.mjs",
+    "ci:quality": "npm run check && npm run ci:guards && npm run test && npm run test:e2e && npm run build",
+    "ci:policy": "node ./scripts/policy-gate.mjs",
+    "ci": "npm run ci:quality",
+    "ci:all": "npm run ci:quality && npm run ci:policy"
   },
   "dependencies": {
     "dompurify": "^3.2.6"
