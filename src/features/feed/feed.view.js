@@ -19,8 +19,9 @@ import { formatRelativeTime } from '../../shared/time-format.js';
  * @typedef {Object} FeedView
  * @property {() => void} mount
  * @property {() => void} unmount
- * @property {(tabType: string, options?: { isLiveRefresh?: boolean, updatedItemIds?: readonly number[], previousItemIds?: readonly number[], isMarkerReplay?: boolean }) => Promise<{ updatedItemIds: readonly number[], previousItemIds: readonly number[] } | undefined>} selectTab
- * @property {(updatedItemIds?: readonly number[]) => Promise<{ updatedItemIds: readonly number[], previousItemIds: readonly number[] } | undefined>} refreshActiveTab
+ * @property {(tabType: string) => Promise<void>} selectTab
+ * @property {(updatedItemIds?: readonly number[], options?: { isMarkerReplay?: boolean }) => Promise<{ updatedItemIds: readonly number[] }>} applyRefreshMarkers
+ * @property {() => void} clearRefreshMarkers
  */
 
 const FEED_TYPES = Object.freeze([
@@ -35,8 +36,6 @@ const FEED_TYPES = Object.freeze([
 const FEED_TYPE_LABELS = Object.freeze(
   Object.fromEntries(FEED_TYPES.map((feedType) => [feedType.id, feedType.label])),
 );
-const DEFAULT_REFRESH_BASE_LOAD_COUNT = 20;
-const MAX_REFRESH_LOAD_ATTEMPTS = 12;
 
 const TAB_TEST_IDS_BY_FEED_TYPE = Object.freeze({
   top: 'feed-tab-top',
@@ -78,9 +77,9 @@ const toTabTestId = (feedTypeId) => TAB_TEST_IDS_BY_FEED_TYPE[feedTypeId] ?? `ta
 const toFeedLabel = (feedTypeId) => FEED_TYPE_LABELS[feedTypeId] ?? 'Feed';
 const toValidItemId = (value) => (Number.isInteger(value) && value > 0 ? value : null);
 
-const toRefreshMarkerByItemId = (items, updatedItemIds, previousRefreshBaseItemIds) => {
-  // Marker rendering is only meaningful when a refresh context exists for the active New tab.
-  if (updatedItemIds.size === 0 && previousRefreshBaseItemIds.size === 0) {
+const toRefreshMarkerByItemId = (items, updatedItemIds) => {
+  // Marker rendering is only meaningful when refreshed IDs are available for the current feed view.
+  if (updatedItemIds.size === 0) {
     return new Map();
   }
 
@@ -93,39 +92,17 @@ const toRefreshMarkerByItemId = (items, updatedItemIds, previousRefreshBaseItemI
       continue;
     }
 
-    // Every rendered card gets a marker so users can distinguish refreshed and unchanged rows at a glance.
-    const markerKind = updatedItemIds.has(itemId)
-      ? previousRefreshBaseItemIds.has(itemId)
-        ? 'updated'
-        : 'new'
-      : 'unchanged';
+    // Only refreshed IDs receive a badge marker.
+    const markerKind = updatedItemIds.has(itemId) ? 'updated' : undefined;
+
+    if (markerKind === undefined) {
+      continue;
+    }
 
     markerByItemId.set(itemId, markerKind);
   }
 
   return markerByItemId;
-};
-
-const toItemsWithRefreshPriority = (items, updatedItemIds) => {
-  // Refresh highlighting is more actionable when changed ids are surfaced before unchanged cards.
-  if (updatedItemIds.size === 0) {
-    return items;
-  }
-
-  const prioritizedItems = [];
-  const remainingItems = [];
-
-  for (const item of items) {
-    const itemId = toValidItemId(item?.id);
-
-    if (itemId !== null && updatedItemIds.has(itemId)) {
-      prioritizedItems.push(item);
-    } else {
-      remainingItems.push(item);
-    }
-  }
-
-  return [...prioritizedItems, ...remainingItems];
 };
 
 /**
@@ -226,23 +203,13 @@ const createStoryCard = (item, refreshMarkerKind, shouldAnimateRefreshHighlight 
     },
   });
 
-  if (shouldAnimateRefreshHighlight && (refreshMarkerKind === 'new' || refreshMarkerKind === 'updated')) {
+  if (shouldAnimateRefreshHighlight && refreshMarkerKind === 'updated') {
     card.classList.add('feed-card--refresh-highlight');
   }
 
-  if (
-    refreshMarkerKind === 'new' ||
-    refreshMarkerKind === 'updated' ||
-    refreshMarkerKind === 'unchanged'
-  ) {
-    const badgeText =
-      refreshMarkerKind === 'new' ? '+' : refreshMarkerKind === 'updated' ? '~' : '=';
-    const badgeLabel =
-      refreshMarkerKind === 'new'
-        ? 'New post since last refresh'
-        : refreshMarkerKind === 'updated'
-          ? 'Updated post since last refresh'
-          : 'Unchanged post since last refresh';
+  if (refreshMarkerKind === 'updated') {
+    const badgeText = '~';
+    const badgeLabel = 'Refreshed post since last refresh';
 
     // Right-side status badge makes refresh impact scannable without changing card hierarchy.
     card.append(
