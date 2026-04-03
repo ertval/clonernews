@@ -19,6 +19,7 @@ import { formatRelativeTime } from '../../shared/time-format.js';
  * @typedef {Object} FeedView
  * @property {() => void} mount
  * @property {() => void} unmount
+ * @property {(tabType: string) => Promise<void>} selectTab
  */
 
 const FEED_TYPES = Object.freeze([
@@ -497,6 +498,7 @@ export const createFeedView = ({ container, controller }) => {
   return {
     mount,
     unmount,
+    selectTab: handleTabClick,
   };
 };
 

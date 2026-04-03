@@ -152,6 +152,22 @@ body {
   width: 100%;
 }
 
+/* Thin footer keeps authorship visible without competing with feature content. */
+.app-footer {
+  border-top: 1px solid var(--color-border);
+  background: color-mix(in oklab, var(--color-surface), transparent 20%);
+  padding: 0.42rem 0.9rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(10px);
+}
+
+.app-footer span {
+  white-space: nowrap;
+}
+
 /* The boot screen uses grid layout to keep the startup copy centered and responsive. */
 .boot-screen {
   min-height: 100vh;
@@ -325,5 +341,14 @@ body {
   .boot-screen {
     width: min(90vw, calc(100% - 1rem));
     padding: 2rem 0;
+  }
+
+  .app-footer {
+    font-size: 0.66rem;
+    padding: 0.38rem 0.62rem;
+  }
+
+  .app-footer span {
+    white-space: normal;
   }
 }

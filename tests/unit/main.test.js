@@ -71,6 +71,7 @@ const createTestContainer = () => {
 const createFeedHarness = () => {
   const mount = vi.fn();
   const unmount = vi.fn();
+  const selectTab = vi.fn(async () => {});
 
   const createFeedViewImpl = vi.fn(({ container }) => {
     const element = document.createElement('section');
@@ -84,7 +85,7 @@ const createFeedHarness = () => {
       element.remove();
     });
 
-    return { mount, unmount };
+    return { mount, unmount, selectTab };
   });
 
   return {
@@ -96,6 +97,7 @@ const createFeedHarness = () => {
       loadMorePage: vi.fn(),
     },
     mount,
+    selectTab,
     unmount,
   };
 };
@@ -305,5 +307,73 @@ describe('main app route wiring', () => {
     expect(feedHarness.unmount).toHaveBeenCalledTimes(1);
     expect(liveBannerHarness.unmount).toHaveBeenCalledTimes(1);
     expect(liveBannerHarness.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets sticky header tabs route from detail and apply the selected feed tab', async () => {
+    // Header tabs must remain interactive on detail routes and carry the chosen feed type into feed mount.
+    document.body.innerHTML = `
+      <div id="app">
+        <header>
+          <button type="button" data-feed-type="top" data-testid="feed-tab-top">Top</button>
+          <button type="button" data-feed-type="new" data-testid="feed-tab-new">New</button>
+          <button type="button" data-feed-type="job" data-testid="feed-tab-jobs">Jobs</button>
+          <button type="button" data-feed-type="poll" data-testid="feed-tab-polls">Polls</button>
+          <button type="button" data-feed-type="ask" data-testid="feed-tab-ask">Ask HN</button>
+          <button type="button" data-feed-type="show" data-testid="feed-tab-show">Show HN</button>
+        </header>
+        <div class="app-feature"></div>
+      </div>
+    `;
+
+    const featureContainer = document.querySelector('.app-feature');
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter(itemRoute);
+    const load = vi.fn(async () => ({
+      ok: true,
+      data: {
+        item: { id: 42, type: 'story' },
+        comments: [],
+        viewModel: {
+          id: 42,
+          type: 'story',
+          title: 'Route-wired story',
+          author: 'alice',
+          time: null,
+          score: 5,
+          url: null,
+          hasUrl: false,
+          text: '',
+          hasText: false,
+        },
+      },
+    }));
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      postDetailController: { load },
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    const newTab = document.querySelector('[data-testid="feed-tab-new"]');
+    newTab?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(router.navigate).toHaveBeenCalledWith('/');
+
+    router.emit(feedRoute);
+    await flushMicrotasks();
+
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenCalledWith('new');
+
+    app.stop();
   });
 });

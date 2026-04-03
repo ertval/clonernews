@@ -32,6 +32,8 @@ import { createHashRouter } from './shared/router.js';
 
 // The app title resets on route changes so both feed and detail screens share one stable baseline.
 const APP_TITLE = 'clonernews';
+const FEED_TAB_SELECTOR = '[data-feed-type]';
+const FEED_TYPES = new Set(['top', 'new', 'job', 'poll', 'ask', 'show']);
 
 // The feed controller keeps Track B isolated while still letting the shell supply concrete contracts.
 const createDefaultFeedController = () =>
@@ -92,14 +94,57 @@ export const createApp = ({
 
   let currentView = null;
   let unsubscribeRoute = null;
+  let cleanupHeaderTabs = () => {};
   let activeRouteToken = 0;
+  let activeFeedView = null;
+  let pendingFeedType = null;
 
   // Route teardown stays centralized so feed, detail, and banner cleanup always happen together.
   const clearCurrentRoute = () => {
     currentView?.destroy?.();
     currentView?.unmount?.();
     currentView = null;
+    activeFeedView = null;
     replaceElementChildren(featureContainer);
+  };
+
+  // Sticky-header feed tabs must work from any route, so feed selection is coordinated at shell level.
+  const bindHeaderFeedTabs = () => {
+    const tabButtons = [...document.querySelectorAll(FEED_TAB_SELECTOR)].filter((button) => {
+      const feedType = button.getAttribute('data-feed-type');
+      return feedType !== null && FEED_TYPES.has(feedType);
+    });
+
+    const listenerCleanups = tabButtons.map((button) => {
+      const handleClick = () => {
+        const feedType = button.getAttribute('data-feed-type');
+
+        if (feedType === null || !FEED_TYPES.has(feedType)) {
+          return;
+        }
+
+        pendingFeedType = feedType;
+
+        if (activeFeedView !== null) {
+          void activeFeedView.selectTab?.(feedType);
+          return;
+        }
+
+        router.navigate('/');
+      };
+
+      button.addEventListener('click', handleClick);
+
+      return () => {
+        button.removeEventListener('click', handleClick);
+      };
+    });
+
+    cleanupHeaderTabs = () => {
+      for (const cleanup of listenerCleanups) {
+        cleanup();
+      }
+    };
   };
 
   // Feed rendering composes the banner above the feed content without forcing either feature to know about the other.
@@ -152,6 +197,8 @@ export const createApp = ({
       controller: feedController,
     });
 
+    activeFeedView = feedView;
+
     currentView = {
       destroy() {
         bannerController?.unmount?.();
@@ -163,6 +210,13 @@ export const createApp = ({
     bannerContainer.append(bannerView.element);
     bannerController.mount();
     feedView.mount();
+
+    const nextFeedType = pendingFeedType;
+    pendingFeedType = null;
+
+    if (nextFeedType !== null && nextFeedType !== 'top') {
+      void feedView.selectTab?.(nextFeedType);
+    }
   };
 
   // Item rendering mounts the detail skeleton immediately, then hydrates it once the controller resolves.
@@ -211,6 +265,7 @@ export const createApp = ({
     // Startup renders the initial route once and then subscribes to later routechange events.
     start() {
       setDocumentTitle(APP_TITLE);
+      bindHeaderFeedTabs();
       const initialRoute = router.start();
       unsubscribeRoute = router.subscribe((event) => {
         handleRoute(event.detail);
@@ -220,6 +275,8 @@ export const createApp = ({
     // Stop removes route listeners and active feature views so repeated test runs clean up safely.
     stop() {
       activeRouteToken += 1;
+      cleanupHeaderTabs();
+      cleanupHeaderTabs = () => {};
       unsubscribeRoute?.();
       unsubscribeRoute = null;
       router.stop();

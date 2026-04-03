@@ -33,13 +33,13 @@
       }
 
       .welcome-boot {
-        min-height: calc(100vh - 5.5rem);
+        min-height: calc(100vh - 7.5rem);
         align-content: start;
         justify-items: center;
         text-align: center;
-        width: min(82rem, calc(100% - var(--phi-lg)));
-        padding: var(--phi-md) 0 var(--phi-sm);
-        gap: var(--phi-sm);
+        width: min(80rem, calc(100% - calc(var(--phi-lg) * 1.2)));
+        padding: calc(var(--phi-md) * 1.15) 0 calc(var(--phi-sm) * 1.2);
+        gap: calc(var(--phi-sm) * 1.1);
       }
 
       .welcome-lede,
@@ -55,9 +55,9 @@
       }
 
       .welcome-panel {
-        width: min(72rem, 100%);
+        width: min(70rem, 100%);
         margin: 0 auto;
-        padding: var(--phi-sm) var(--phi-md);
+        padding: calc(var(--phi-sm) * 1.15) calc(var(--phi-md) * 1.1);
         text-align: left;
         border: 1px solid var(--color-border);
         border-radius: 1rem;
@@ -98,10 +98,11 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        padding: 0.75rem 1.15rem;
+        padding: 0.92rem 1.45rem;
         border-radius: 999px;
         border: 1px solid transparent;
-        font-weight: 700;
+        font-size: 1rem;
+        font-weight: 800;
         text-decoration: none;
         color: #0a1020;
         background: linear-gradient(135deg, #f59e0b, #fcd34d);
@@ -148,7 +149,7 @@
         .welcome-boot {
           min-height: auto;
           width: min(82rem, calc(100% - calc(var(--phi-sm) + var(--phi-xs))));
-          padding-top: var(--phi-sm);
+          padding-top: calc(var(--phi-sm) * 1.15);
         }
       }
     </style>
@@ -206,6 +207,9 @@
           </section>
         </div>
       </main>
+      <footer class="app-footer" role="contentinfo">
+        <span>© 2026 clonernews · Alex Smyroglou · Ertval Karameta · Stefanos Ntentopoulos</span>
+      </footer>
     </div>
   </body>
 </html>
