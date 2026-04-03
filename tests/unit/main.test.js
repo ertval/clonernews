@@ -14,6 +14,12 @@ const feedRoute = {
   params: {},
 };
 
+const pollFeedRoute = {
+  name: 'feed',
+  path: '/feed/poll',
+  params: { feedType: 'poll' },
+};
+
 const itemRoute = {
   name: 'item',
   path: '/item/42',
@@ -241,6 +247,32 @@ describe('main app route wiring', () => {
     expect(liveBannerHarness.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('restores the selected feed tab from the initial route on refresh', async () => {
+    // Feed routes with a tab segment should apply that tab immediately after mount.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter(pollFeedRoute);
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenCalledWith('poll');
+
+    app.stop();
+  });
+
   it('switches from detail to feed by unmounting the detail view and mounting the feed shell', async () => {
     // Routing from item to feed should clean up the detail view before the banner and feed are mounted.
     const featureContainer = createTestContainer();
@@ -366,9 +398,13 @@ describe('main app route wiring', () => {
     const newTab = document.querySelector('[data-testid="feed-tab-new"]');
     newTab?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(router.navigate).toHaveBeenCalledWith('/');
+    expect(router.navigate).toHaveBeenCalledWith('/feed/new');
 
-    router.emit(feedRoute);
+    router.emit({
+      name: 'feed',
+      path: '/feed/new',
+      params: { feedType: 'new' },
+    });
     await flushMicrotasks();
 
     expect(feedHarness.mount).toHaveBeenCalledTimes(1);

@@ -242,6 +242,27 @@ describe('list-items use case', () => {
     expect(pageTwoResult.data.hasMore).toBe(false);
   });
 
+  // When active feeds have no polls, the deterministic fallback IDs should still populate the poll tab.
+  it('uses fallback poll IDs when top/new/ask/show feeds contain no poll items', async () => {
+    const feedIds = [11, 12, 13];
+    const api = {
+      getFeedIds: vi.fn(async () => ok(feedIds)),
+      getItem: vi.fn(async (id) => {
+        if (id >= 46_000_000) {
+          return ok(createPollItem({ id, time: id }));
+        }
+
+        return ok(createStoryItem({ id, time: id }));
+      }),
+    };
+
+    const result = await runListItems({ api, type: 'poll', page: 1, limit: 3 });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.data.items.length).toBeGreaterThan(0);
+    expect(result.data.items.every((item) => item.type === 'poll')).toBe(true);
+  });
+
   // Sorting happens at the end, so the original feed order should never leak into the response.
   it('always orders output newest-to-oldest by item.time', async () => {
     const feedIds = [101, 102, 103, 104];

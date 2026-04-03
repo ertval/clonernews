@@ -34,6 +34,11 @@ import { createHashRouter } from './shared/router.js';
 const APP_TITLE = 'clonernews';
 const FEED_TAB_SELECTOR = '[data-feed-type]';
 const FEED_TYPES = new Set(['top', 'new', 'job', 'poll', 'ask', 'show']);
+const toFeedRoutePath = (feedType) => (feedType === 'top' ? '/' : `/feed/${feedType}`);
+const toRouteFeedType = (route) => {
+  const routeFeedType = route?.params?.feedType;
+  return typeof routeFeedType === 'string' && FEED_TYPES.has(routeFeedType) ? routeFeedType : 'top';
+};
 
 // The feed controller keeps Track B isolated while still letting the shell supply concrete contracts.
 const createDefaultFeedController = () =>
@@ -96,7 +101,6 @@ export const createApp = ({
   let unsubscribeRoute = null;
   let cleanupHeaderTabs = () => {};
   let activeRouteToken = 0;
-  let activeFeedView = null;
   let pendingFeedType = null;
 
   // Route teardown stays centralized so feed, detail, and banner cleanup always happen together.
@@ -104,7 +108,6 @@ export const createApp = ({
     currentView?.destroy?.();
     currentView?.unmount?.();
     currentView = null;
-    activeFeedView = null;
     replaceElementChildren(featureContainer);
   };
 
@@ -124,13 +127,7 @@ export const createApp = ({
         }
 
         pendingFeedType = feedType;
-
-        if (activeFeedView !== null) {
-          void activeFeedView.selectTab?.(feedType);
-          return;
-        }
-
-        router.navigate('/');
+        router.navigate(toFeedRoutePath(feedType));
       };
 
       button.addEventListener('click', handleClick);
@@ -148,7 +145,7 @@ export const createApp = ({
   };
 
   // Feed rendering composes the banner above the feed content without forcing either feature to know about the other.
-  const renderFeedRoute = () => {
+  const renderFeedRoute = (route) => {
     activeRouteToken += 1;
     clearCurrentRoute();
     setDocumentTitle(APP_TITLE);
@@ -197,8 +194,6 @@ export const createApp = ({
       controller: feedController,
     });
 
-    activeFeedView = feedView;
-
     currentView = {
       destroy() {
         bannerController?.unmount?.();
@@ -211,7 +206,8 @@ export const createApp = ({
     bannerController.mount();
     feedView.mount();
 
-    const nextFeedType = pendingFeedType;
+    const routeFeedType = toRouteFeedType(route);
+    const nextFeedType = pendingFeedType ?? routeFeedType;
     pendingFeedType = null;
 
     if (nextFeedType !== null && nextFeedType !== 'top') {
@@ -258,7 +254,7 @@ export const createApp = ({
       return;
     }
 
-    renderFeedRoute();
+    renderFeedRoute(route);
   };
 
   return {

@@ -42,6 +42,11 @@ export const ITEM_FETCH_CONCURRENCY_CAP = 6;
 
 // The supported feed types mirror the API contract so invalid requests fail before any adapter call.
 const FEED_TYPES = Object.freeze(['top', 'new', 'ask', 'show', 'job', 'poll']);
+const POLL_SOURCE_FEED_TYPES = Object.freeze(['top', 'new', 'ask', 'show']);
+const FALLBACK_POLL_ITEM_IDS = Object.freeze([
+  47543948, 47385325, 47282783, 47210537, 47203860, 47043735, 46886457, 46866688,
+  46809755, 46694649,
+]);
 
 // Result helpers keep the control flow readable without repeating object literals.
 const ok = (data) => ({ ok: true, data });
@@ -137,41 +142,104 @@ export const createListItemsUseCase = ({ api } = {}) => {
         const requiredCountForHasMore = requiredWindowEnd + 1;
         let collectedPollItems = [];
 
-        // Poll pages are assembled by scanning source IDs until this page and hasMore can be resolved.
-        for (
-          let index = 0;
-          index < feedIds.length && collectedPollItems.length < requiredCountForHasMore;
-          index += ITEM_FETCH_CONCURRENCY_CAP
-        ) {
-          const batchIds = feedIds.slice(index, index + ITEM_FETCH_CONCURRENCY_CAP);
-          const batchResults = await Promise.all(batchIds.map((id) => api.getItem(id)));
+        // Track processed IDs so feed overlap never triggers duplicate item fetches.
+        const visitedItemIds = new Set();
 
-          const batchPollItemsResult = batchResults.reduce(
-            (accumulator, itemResult, batchIndex) => {
-              if (!accumulator.ok) {
-                return accumulator;
-              }
+        // Poll collection stays batched to preserve the six-request concurrency cap.
+        const collectPollItemsFromIds = async (candidateIds) => {
+          for (
+            let index = 0;
+            index < candidateIds.length && collectedPollItems.length < requiredCountForHasMore;
+            index += ITEM_FETCH_CONCURRENCY_CAP
+          ) {
+            const batchIds = candidateIds
+              .slice(index, index + ITEM_FETCH_CONCURRENCY_CAP)
+              .filter((id) => !visitedItemIds.has(id));
 
-              const itemId = batchIds[batchIndex];
+            if (batchIds.length === 0) {
+              continue;
+            }
 
-              if (!itemResult.ok) {
-                return err(`Failed to fetch item ${itemId}: ${itemResult.error}`);
-              }
+            for (const id of batchIds) {
+              visitedItemIds.add(id);
+            }
 
-              if (itemResult.data === null || itemResult.data.type !== 'poll') {
-                return accumulator;
-              }
+            const batchResults = await Promise.all(batchIds.map((id) => api.getItem(id)));
 
-              return ok([...accumulator.data, itemResult.data]);
-            },
-            ok([]),
-          );
+            const batchPollItemsResult = batchResults.reduce(
+              (accumulator, itemResult, batchIndex) => {
+                if (!accumulator.ok) {
+                  return accumulator;
+                }
 
-          if (!batchPollItemsResult.ok) {
-            return batchPollItemsResult;
+                const itemId = batchIds[batchIndex];
+
+                if (!itemResult.ok) {
+                  return err(`Failed to fetch item ${itemId}: ${itemResult.error}`);
+                }
+
+                if (!itemResult.data || itemResult.data.type !== 'poll') {
+                  return accumulator;
+                }
+
+                return ok([...accumulator.data, itemResult.data]);
+              },
+              ok([]),
+            );
+
+            if (!batchPollItemsResult.ok) {
+              return batchPollItemsResult;
+            }
+
+            collectedPollItems = [...collectedPollItems, ...batchPollItemsResult.data];
           }
 
-          collectedPollItems = [...collectedPollItems, ...batchPollItemsResult.data];
+          return ok(collectedPollItems);
+        };
+
+        // Poll pages start from top stories, then expand to related feeds if needed.
+        const sourceFeedTypes = POLL_SOURCE_FEED_TYPES;
+
+        for (const sourceType of sourceFeedTypes) {
+          if (collectedPollItems.length >= requiredCountForHasMore) {
+            break;
+          }
+
+          const sourceIdsResult =
+            sourceType === 'top'
+              ? ok(feedIds)
+              : await (async () => {
+                  const fetchedSourceIdsResult = await api.getFeedIds(sourceType);
+
+                  if (!fetchedSourceIdsResult.ok) {
+                    return fetchedSourceIdsResult;
+                  }
+
+                  if (!Array.isArray(fetchedSourceIdsResult.data)) {
+                    return err('Feed ID result payload is invalid.');
+                  }
+
+                  return ok(fetchedSourceIdsResult.data);
+                })();
+
+          if (!sourceIdsResult.ok) {
+            return sourceIdsResult;
+          }
+
+          const sourceCollectionResult = await collectPollItemsFromIds(sourceIdsResult.data);
+
+          if (!sourceCollectionResult.ok) {
+            return sourceCollectionResult;
+          }
+        }
+
+        // Deterministic fallback IDs keep the Polls tab useful when active feeds temporarily contain zero polls.
+        if (collectedPollItems.length === 0) {
+          const fallbackCollectionResult = await collectPollItemsFromIds(FALLBACK_POLL_ITEM_IDS);
+
+          if (!fallbackCollectionResult.ok) {
+            return fallbackCollectionResult;
+          }
         }
 
         const pageItems = collectedPollItems
@@ -213,7 +281,7 @@ export const createListItemsUseCase = ({ api } = {}) => {
             return err(`Failed to fetch item ${itemId}: ${itemResult.error}`);
           }
 
-          if (itemResult.data === null) {
+          if (!itemResult.data) {
             return accumulator;
           }
 
