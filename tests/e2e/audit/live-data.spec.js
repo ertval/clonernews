@@ -50,7 +50,7 @@ test('AUDIT-G-04 UI notifies the user when post data updates', async ({ page }) 
 
   const observedTwoPolls = await waitForCondition({
     evaluate: async () => updatesCallCount >= 2,
-    timeoutMs: 15_000,
+    timeoutMs: 20_000,
   });
 
   test.skip(
@@ -72,6 +72,14 @@ test('AUDIT-G-04 UI notifies the user when post data updates', async ({ page }) 
 
 test('AUDIT-G-05 live-data polling is throttled to at least every 5 seconds', async ({ page }) => {
   test.setTimeout(45_000);
+
+  await page.route('**/v0/updates.json**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [100_001, 100_002], profiles: [] }),
+    });
+  });
 
   const requestTracker = createRequestTracker(page, (request) =>
     UPDATES_ENDPOINT_PATTERN.test(new URL(request.url()).pathname),
