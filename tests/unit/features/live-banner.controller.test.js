@@ -241,6 +241,38 @@ describe('live-banner controller', () => {
     controller.unmount();
   });
 
+  it('resets the banner after clear completes without requiring refresh', async () => {
+    // Clear should dismiss pending updates while leaving feed data untouched.
+    const pollUpdatesHarness = createPollUpdatesHarness();
+    const view = createViewHarness();
+    const onClear = vi.fn(async () => ok(undefined));
+    const controller = createLiveBannerController({
+      pollUpdates: pollUpdatesHarness.pollUpdates,
+      view,
+      onRefresh: vi.fn(async () => ok(undefined)),
+      onClear,
+    });
+
+    controller.mount();
+    pollUpdatesHarness.emit(
+      createPollPayload({
+        newIds: [931, 932],
+        currentIds: [931, 932],
+        previousIds: [930],
+        isFirstPoll: false,
+      }),
+    );
+
+    expectVisibleBannerState(view.render, 2);
+
+    await controller.clear();
+
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(view.render).toHaveBeenLastCalledWith(createHiddenBannerState());
+
+    controller.unmount();
+  });
+
   it('cleans up the poll subscription and timer on unmount', async () => {
     // Unmount must stop future polling work so the feature can be mounted and removed without leaks.
     const pollUpdatesHarness = createPollUpdatesHarness();

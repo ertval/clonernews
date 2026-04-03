@@ -37,6 +37,7 @@ import { Temporal } from '@js-temporal/polyfill';
  * @property {PollUpdatesContract} pollUpdates
  * @property {LiveBannerViewContract} view
  * @property {(() => Promise<Result<unknown> | void>)=} onRefresh
+ * @property {(() => Promise<Result<unknown> | void>)=} onClear
  * @property {number=} pollIntervalMs
  * @property {readonly number[]=} initialPendingUpdateIds
  * @property {number | null=} initialPendingSinceMs
@@ -102,12 +103,13 @@ const createVisibleBannerState = (updateCount, elapsedLabel) =>
 
 /**
  * @param {LiveBannerControllerDependencies} dependencies
- * @returns {{ mount(): void, refresh(): Promise<Result<void>>, unmount(): void }}
+ * @returns {{ mount(): void, refresh(): Promise<Result<void>>, clear(): Promise<Result<void>>, unmount(): void }}
  */
 export const createLiveBannerController = ({
   pollUpdates,
   view,
   onRefresh = async () => ok(undefined),
+  onClear = async () => ok(undefined),
   pollIntervalMs = MIN_POLL_INTERVAL_MS,
   initialPendingUpdateIds = [],
   initialPendingSinceMs = null,
@@ -248,6 +250,28 @@ export const createLiveBannerController = ({
         return refreshResult;
       } catch (unexpectedError) {
         return err(`Live banner refresh failed: ${toErrorMessage(unexpectedError)}`);
+      }
+    },
+
+    // Clear dismisses pending updates without triggering a feed reload.
+    async clear() {
+      if (typeof onClear !== 'function') {
+        return err('Live banner controller requires an onClear callback.');
+      }
+
+      try {
+        const clearResult = await onClear();
+
+        if (clearResult === undefined || isOkResult(clearResult)) {
+          pendingUpdateIds = new Set();
+          pendingSinceMs = null;
+          render(HIDDEN_BANNER_STATE);
+          return ok(undefined);
+        }
+
+        return clearResult;
+      } catch (unexpectedError) {
+        return err(`Live banner clear failed: ${toErrorMessage(unexpectedError)}`);
       }
     },
 

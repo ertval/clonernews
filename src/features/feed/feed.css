@@ -112,46 +112,6 @@
   padding: 0;
 }
 
-/* Clear action appears only during refresh-marker mode to restore the default New feed ordering. */
-.feed__clear-refresh-button {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  margin: 0 auto 0.55rem;
-  padding: 0.5rem 0.82rem;
-  border: 1px solid rgba(255, 180, 92, 0.28);
-  border-radius: 999px;
-  background: rgba(255, 180, 92, 0.1);
-  color: var(--color-accent-soft);
-  font: inherit;
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    transform 150ms ease,
-    border-color 150ms ease,
-    background-color 150ms ease,
-    color 150ms ease;
-}
-
-/* Clear action hover keeps strong affordance without stealing attention from feed cards. */
-.feed__clear-refresh-button:hover {
-  transform: translateY(-1px);
-  border-color: rgba(255, 180, 92, 0.44);
-  background: rgba(255, 180, 92, 0.18);
-  color: var(--color-text-strong);
-}
-
-/* Clear action focus ring matches other interactive controls in the feed. */
-.feed__clear-refresh-button:focus-visible {
-  outline: 2px solid rgba(255, 180, 92, 0.76);
-  outline-offset: 3px;
-}
-
 /* The loading panel creates a clear in-between screen while tab data is fetched. */
 .feed__loading-screen {
   position: relative;
@@ -279,6 +239,20 @@
   color: var(--color-accent-soft);
 }
 
+/* Unchanged posts still receive markers so the refresh state is explicit for every visible row. */
+.feed-card__refresh-marker--unchanged {
+  border-color: rgba(173, 181, 189, 0.34);
+  background: rgba(173, 181, 189, 0.12);
+  color: rgba(226, 232, 240, 0.95);
+}
+
+/* Content stack preserves spacing between title/source/meta even when source links are absent. */
+.feed-card__content {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 /* The top rule gives each card a subtle editorial edge without competing with the title. */
 .feed-card::before {
   content: "";
@@ -331,6 +305,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem 0.8rem;
+  margin-top: 0.18rem;
   color: color-mix(in srgb, var(--color-text-muted) 84%, transparent);
   font-size: 0.84rem;
 }
@@ -639,18 +614,6 @@
       0 8px 16px rgba(217, 119, 6, 0.12);
   }
 
-  .feed__clear-refresh-button {
-    border-color: rgba(217, 119, 6, 0.28);
-    background: rgba(217, 119, 6, 0.1);
-    color: rgba(180, 83, 9, 0.95);
-  }
-
-  .feed__clear-refresh-button:hover {
-    border-color: rgba(217, 119, 6, 0.42);
-    background: rgba(217, 119, 6, 0.16);
-    color: rgba(146, 64, 14, 0.96);
-  }
-
   .feed__tab-button.is-active {
     border-color: rgba(217, 119, 6, 0.42);
     background: rgba(217, 119, 6, 0.2);
@@ -698,6 +661,12 @@
     border-color: rgba(22, 163, 74, 0.45);
     background: rgba(22, 163, 74, 0.12);
     color: rgba(21, 128, 61, 0.95);
+  }
+
+  .feed-card__refresh-marker--unchanged {
+    border-color: rgba(148, 163, 184, 0.32);
+    background: rgba(148, 163, 184, 0.12);
+    color: rgba(51, 65, 85, 0.9);
   }
 
   .feed-card:hover {
@@ -765,11 +734,6 @@
 
   .feed__loading-screen {
     padding-right: 3.5rem;
-  }
-
-  .feed__clear-refresh-button {
-    width: min(72rem, calc(100% - 1rem));
-    justify-content: center;
   }
 
   .feed-card {

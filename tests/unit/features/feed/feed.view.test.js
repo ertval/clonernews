@@ -199,65 +199,8 @@ describe('feed view url safety', () => {
 
     expect(updatedMarker?.classList.contains('feed-card__refresh-marker--updated')).toBe(true);
     expect(newMarker?.classList.contains('feed-card__refresh-marker--new')).toBe(true);
-    expect(unchangedMarker).toBeNull();
+    expect(unchangedMarker?.classList.contains('feed-card__refresh-marker--unchanged')).toBe(true);
     expect(orderedCardIds.slice(0, 2)).toEqual([503, 502]);
-
-    view.unmount();
-  });
-
-  it('shows a clear button for refresh mode and restores default New feed state when clicked', async () => {
-    const container = document.createElement('section');
-    const initialNewItems = [
-      { id: 701, title: 'Old post', by: 'alice', time: 20 },
-      { id: 702, title: 'Existing post', by: 'bob', time: 21 },
-    ];
-    const refreshedNewItems = [
-      { id: 703, title: 'New refreshed post', by: 'carol', time: 22 },
-      { id: 701, title: 'Old post', by: 'alice', time: 20 },
-      { id: 702, title: 'Existing post', by: 'bob', time: 21 },
-    ];
-    let switchCallCount = 0;
-    const controller = {
-      mount: vi.fn((onStateChange) => {
-        onStateChange([], false, undefined, true, false);
-      }),
-      switchTab: vi.fn(async (_tabType, onStateChange) => {
-        switchCallCount += 1;
-
-        if (switchCallCount === 1) {
-          onStateChange(initialNewItems, false, undefined, true, false);
-          return;
-        }
-
-        if (switchCallCount === 2) {
-          onStateChange(refreshedNewItems, false, undefined, true, false);
-          return;
-        }
-
-        onStateChange(initialNewItems, false, undefined, true, false);
-      }),
-      unmount: vi.fn(),
-      loadMorePage: vi.fn(),
-    };
-
-    const view = createFeedView({ container, controller });
-    view.mount();
-
-    await view.selectTab('new');
-    await view.refreshActiveTab([703]);
-
-    const clearRefreshButton = getByTestId(container, 'feed-clear-refresh-button');
-
-    expect(clearRefreshButton?.hidden).toBe(false);
-    expect(getByTestId(container, 'feed-card-refresh-marker-703')).not.toBeNull();
-
-    clearRefreshButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(controller.switchTab).toHaveBeenCalledTimes(3);
-    expect(clearRefreshButton?.hidden).toBe(true);
-    expect(container.querySelectorAll('[data-testid^="feed-card-refresh-marker-"]')).toHaveLength(0);
 
     view.unmount();
   });
@@ -286,6 +229,46 @@ describe('feed view url safety', () => {
 
     expect(endCard).not.toBeNull();
     expect(endCard?.textContent).toContain('No more posts to load.');
+
+    view.unmount();
+  });
+
+  it('bounds live-refresh preloading to refreshed ids plus default feed window', async () => {
+    const container = document.createElement('section');
+    const firstPage = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1,
+      title: `Story ${index + 1}`,
+      by: 'alice',
+      time: index + 1,
+    }));
+    const secondPage = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 21,
+      title: `Story ${index + 21}`,
+      by: 'bob',
+      time: index + 21,
+    }));
+
+    const controller = {
+      mount: vi.fn((onStateChange) => {
+        onStateChange([], false, undefined, true, false);
+      }),
+      switchTab: vi.fn(async (_tabType, onStateChange) => {
+        onStateChange(firstPage, false, undefined, true, false);
+      }),
+      loadMorePage: vi.fn(async (onStateChange) => {
+        onStateChange(secondPage, false, undefined, true, true);
+      }),
+      unmount: vi.fn(),
+    };
+
+    const view = createFeedView({ container, controller });
+    view.mount();
+
+    await view.selectTab('new');
+    await view.refreshActiveTab([1, 2, 3, 4, 5]);
+
+    // 5 refreshed + 20 baseline requires one extra page load from the initial 20 items.
+    expect(controller.loadMorePage).toHaveBeenCalledTimes(1);
 
     view.unmount();
   });

@@ -179,5 +179,84 @@ describe('Feed Controller', () => {
       // Should have called listItems 3 times (one per switch).
       expect(mockListItems).toHaveBeenCalledTimes(3);
     });
+
+    it('falls back to top feed when poll feed returns no items', async () => {
+      mockListItems
+        .mockResolvedValueOnce({
+          ok: true,
+          data: { items: [], hasMore: false },
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          data: { items: [{ id: 77, title: 'Top fallback' }], hasMore: true },
+        });
+
+      const onStateChange = vi.fn();
+      await controller.switchTab('poll', onStateChange);
+
+      expect(mockListItems).toHaveBeenNthCalledWith(1, {
+        type: 'poll',
+        page: 1,
+        limit: 20,
+      });
+      expect(mockListItems).toHaveBeenNthCalledWith(2, {
+        type: 'top',
+        page: 1,
+        limit: 20,
+      });
+      expect(onStateChange).toHaveBeenNthCalledWith(
+        2,
+        [{ id: 77, title: 'Top fallback' }],
+        false,
+        undefined,
+        true,
+        false,
+      );
+    });
+
+    it('falls back to top feed when poll feed exceeds max wait', async () => {
+      vi.useFakeTimers();
+
+      try {
+        mockListItems
+          .mockImplementationOnce(
+            () =>
+              new Promise(() => {
+                // Intentionally unresolved to trigger timeout fallback.
+              }),
+          )
+          .mockResolvedValueOnce({
+            ok: true,
+            data: { items: [{ id: 88, title: 'Top timeout fallback' }], hasMore: true },
+          });
+
+        const onStateChange = vi.fn();
+        const switchPromise = controller.switchTab('poll', onStateChange);
+
+        await vi.advanceTimersByTimeAsync(5_000);
+        await switchPromise;
+
+        expect(mockListItems).toHaveBeenNthCalledWith(1, {
+          type: 'poll',
+          page: 1,
+          limit: 20,
+        });
+        expect(mockListItems).toHaveBeenNthCalledWith(2, {
+          type: 'top',
+          page: 1,
+          limit: 20,
+        });
+        expect(onStateChange).toHaveBeenNthCalledWith(
+          2,
+          [{ id: 88, title: 'Top timeout fallback' }],
+          false,
+          undefined,
+          true,
+          false,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

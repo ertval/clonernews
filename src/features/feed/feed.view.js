@@ -35,7 +35,6 @@ const FEED_TYPES = Object.freeze([
 const FEED_TYPE_LABELS = Object.freeze(
   Object.fromEntries(FEED_TYPES.map((feedType) => [feedType.id, feedType.label])),
 );
-const MAX_REFRESH_LOAD_ATTEMPTS = 12;
 
 const TAB_TEST_IDS_BY_FEED_TYPE = Object.freeze({
   top: 'feed-tab-top',
@@ -193,26 +192,6 @@ const createLoadMoreCard = () => {
       createElement('p', {
         className: 'feed-card__loading-more-copy',
         text: 'Loading more posts...',
-      }),
-    ],
-  });
-};
-
-/**
- * Create an end-of-feed card shown when pagination is exhausted.
- * @returns {HTMLElement}
- */
-const createEndOfFeedCard = () => {
-  return createElement('article', {
-    className: 'feed-card feed-card--end-of-feed',
-    attributes: {
-      'data-testid': 'feed-end-of-feed-card',
-      'aria-live': 'polite',
-    },
-    children: [
-      createElement('p', {
-        className: 'feed-card__end-of-feed-copy',
-        text: 'No more posts to load.',
       }),
     ],
   });
@@ -431,57 +410,30 @@ const createScrollTopButton = () => {
 };
 
 /**
- * Create a button to clear refresh markers and restore the default New feed state.
- * @returns {HTMLButtonElement}
+ * Create refresh utility bar with summary text for moved-to-top refresh results.
+ * @returns {{ element: HTMLElement, notice: HTMLElement }}
  */
-const createClearRefreshButton = () => {
-  return createElement('button', {
-    className: 'feed__clear-refresh-button',
-    text: 'Clear refresh state',
+const createRefreshUtilityBar = () => {
+  const notice = createElement('p', {
+    className: 'feed__refresh-summary',
     attributes: {
-      type: 'button',
-      hidden: 'true',
-      'data-testid': 'feed-clear-refresh-button',
-      'aria-label': 'Clear refresh state and return to default feed order',
-      title: 'Clear refresh state',
+      'data-testid': 'feed-refresh-summary',
     },
   });
-};
 
-/**
- * Move refreshed cards to the top while preserving the original order within each group.
- * @param {HTMLElement} listContainer
- * @param {Set<number>} updatedItemIds
- * @returns {void}
- */
-const prioritizeRenderedCardsByUpdatedIds = (listContainer, updatedItemIds) => {
-  if (!listContainer || updatedItemIds.size === 0) {
-    return;
-  }
+  const element = createElement('section', {
+    className: 'feed__refresh-utility',
+    attributes: {
+      'data-testid': 'feed-refresh-utility',
+      hidden: 'true',
+    },
+    children: [notice],
+  });
 
-  const cards = [...listContainer.querySelectorAll('[data-item-id]')];
-
-  if (cards.length === 0) {
-    return;
-  }
-
-  const prioritizedCards = [];
-  const remainingCards = [];
-
-  for (const card of cards) {
-    const rawItemId = Number(card.getAttribute('data-item-id'));
-
-    if (Number.isInteger(rawItemId) && updatedItemIds.has(rawItemId)) {
-      prioritizedCards.push(card);
-    } else {
-      remainingCards.push(card);
-    }
-  }
-
-  const reorderedCards = [...prioritizedCards, ...remainingCards];
-  const fragment = document.createDocumentFragment();
-  appendChildren(fragment, reorderedCards);
-  listContainer.replaceChildren(fragment);
+  return {
+    element,
+    notice,
+  };
 };
 
 /**
@@ -577,34 +529,6 @@ const clearLoadMoreCard = (listContainer) => {
 };
 
 /**
- * Show an end-of-feed card when pagination has no more pages.
- * @param {HTMLElement} listContainer
- * @returns {void}
- */
-const renderEndOfFeedCard = (listContainer) => {
-  const existingEndCard = listContainer.querySelector('[data-testid="feed-end-of-feed-card"]');
-
-  if (existingEndCard !== null) {
-    return;
-  }
-
-  listContainer.append(createEndOfFeedCard());
-};
-
-/**
- * Remove the end-of-feed card when switching tabs or loading more pages.
- * @param {HTMLElement} listContainer
- * @returns {void}
- */
-const clearEndOfFeedCard = (listContainer) => {
-  const existingEndCard = listContainer.querySelector('[data-testid="feed-end-of-feed-card"]');
-
-  if (existingEndCard !== null) {
-    existingEndCard.remove();
-  }
-};
-
-/**
  * Render error message.
  * @param {HTMLElement} listContainer
  * @param {string} errorMessage
@@ -647,7 +571,6 @@ export const createFeedView = ({ container, controller }) => {
   let intersectionObserver = null;
   let cleanupTabListeners = () => {};
   let cleanupScrollTopButtonListener = () => {};
-  let cleanupClearRefreshButtonListener = () => {};
   let mountedTabButtons = [];
   let activeTabType = 'top';
   let pendingTabType = null;
@@ -655,12 +578,17 @@ export const createFeedView = ({ container, controller }) => {
   let hasMorePages = true;
   let isLoadingMore = false;
   let shouldAnimateRefreshHighlights = false;
+  let refreshSummaryMovedCount = 0;
+  let refreshSummaryNewCount = 0;
+  let refreshSummaryUpdatedCount = 0;
   let loadedPostsCount = 0;
   let currentRenderedItemIds = new Set();
   let previousRefreshBaseItemIds = new Set();
   let refreshUpdatedItemIds = new Set();
-  /** @type {HTMLButtonElement | undefined} */
-  let clearRefreshButton;
+  /** @type {HTMLElement | undefined} */
+  let refreshUtilityBar;
+  /** @type {HTMLElement | undefined} */
+  let refreshSummaryNotice;
 
   // Counter updates are scoped to this mounted view so switching routes or refresh resets naturally.
   const setLoadedPostsCount = (count) => {
@@ -704,21 +632,35 @@ export const createFeedView = ({ container, controller }) => {
     }
   };
 
+  // Summary copy keeps refresh outcomes explicit, including moved-to-top counts and marker breakdown.
+  const updateRefreshUtilityBar = () => {
+    if (!refreshUtilityBar || !refreshSummaryNotice) {
+      return;
+    }
+
+    const hasRefreshContext = refreshUpdatedItemIds.size > 0;
+
+    if (!hasRefreshContext) {
+      refreshUtilityBar.hidden = true;
+      refreshSummaryNotice.textContent = '';
+      return;
+    }
+
+    refreshUtilityBar.hidden = false;
+    refreshSummaryNotice.textContent = `Moved ${refreshSummaryMovedCount} refreshed post${
+      refreshSummaryMovedCount === 1 ? '' : 's'
+    } to top (${refreshSummaryNewCount} new, ${refreshSummaryUpdatedCount} updated).`;
+  };
+
   // Reset helper keeps every non-refresh navigation path free of stale marker state.
   const resetRefreshVisualState = () => {
     previousRefreshBaseItemIds = new Set();
     refreshUpdatedItemIds = new Set();
     shouldAnimateRefreshHighlights = false;
-    syncClearRefreshButtonState();
-  };
-
-  // The clear action is only meaningful while New feed refresh markers are currently active.
-  const syncClearRefreshButtonState = () => {
-    if (!clearRefreshButton) {
-      return;
-    }
-
-    clearRefreshButton.hidden = !(activeTabType === 'new' && refreshUpdatedItemIds.size > 0);
+    refreshSummaryMovedCount = 0;
+    refreshSummaryNewCount = 0;
+    refreshSummaryUpdatedCount = 0;
+    updateRefreshUtilityBar();
   };
 
   // Recreate and observe the sentinel whenever pagination becomes available again.
@@ -781,7 +723,6 @@ export const createFeedView = ({ container, controller }) => {
 
     // Loading state: show skeletons for initial load.
     if (isLoading) {
-      clearEndOfFeedCard(listContainer);
       renderSkeletons(listContainer, loadingTabType);
       setLoadedPostsCount(0);
       ensureObserverConnected();
@@ -790,7 +731,6 @@ export const createFeedView = ({ container, controller }) => {
 
     // Error state: show error message (don't clear list if appending).
     if (error) {
-      clearEndOfFeedCard(listContainer);
       renderError(listContainer, error);
       return;
     }
@@ -802,6 +742,27 @@ export const createFeedView = ({ container, controller }) => {
       const itemsForRender = shouldRenderRefreshMarkers
         ? toItemsWithRefreshPriority(items, refreshUpdatedItemIds)
         : items;
+      const visibleRefreshIds = new Set();
+
+      if (shouldRenderRefreshMarkers) {
+        for (const item of itemsForRender) {
+          const itemId = toValidItemId(item?.id);
+
+          if (itemId !== null && refreshUpdatedItemIds.has(itemId)) {
+            visibleRefreshIds.add(itemId);
+          }
+        }
+
+        refreshSummaryMovedCount = visibleRefreshIds.size;
+        refreshSummaryNewCount = [...visibleRefreshIds].filter(
+          (itemId) => !previousRefreshBaseItemIds.has(itemId),
+        ).length;
+        refreshSummaryUpdatedCount = refreshSummaryMovedCount - refreshSummaryNewCount;
+      } else {
+        refreshSummaryMovedCount = 0;
+        refreshSummaryNewCount = 0;
+        refreshSummaryUpdatedCount = 0;
+      }
       const itemIds = new Set(
         itemsForRender
           .map((item) => toValidItemId(item?.id))
@@ -814,8 +775,6 @@ export const createFeedView = ({ container, controller }) => {
       const refreshMarkerByItemId = shouldRenderRefreshMarkers
         ? toRefreshMarkerByItemId(itemsForRender, refreshUpdatedItemIds, previousRefreshBaseItemIds)
         : new Map();
-
-      clearEndOfFeedCard(listContainer);
 
       // For initial page, items are already filtered by controller; replace list.
       if (!shouldAppend || !hasRenderedStories) {
@@ -839,24 +798,16 @@ export const createFeedView = ({ container, controller }) => {
         currentRenderedItemIds = currentRenderedItemIds.union(itemIds);
       }
 
-      if (shouldRenderRefreshMarkers) {
-        prioritizeRenderedCardsByUpdatedIds(listContainer, refreshUpdatedItemIds);
-      }
-
       shouldAnimateRefreshHighlights = false;
-      syncClearRefreshButtonState();
+      updateRefreshUtilityBar();
     }
 
     // Update observer based on hasMore: disconnect if no more pages to load.
     if (!hasMorePages) {
-      if (listContainer.querySelector('[data-item-id]') !== null) {
-        renderEndOfFeedCard(listContainer);
-      }
       disconnectObserver();
       return;
     }
 
-    clearEndOfFeedCard(listContainer);
     ensureObserverConnected();
   };
 
@@ -897,29 +848,9 @@ export const createFeedView = ({ container, controller }) => {
     try {
       await controller.switchTab(tabType, onStateChange);
       activeTabType = tabType;
-      syncClearRefreshButtonState();
-
-      // Live refresh on New auto-loads additional pages until every updated id is visible or pagination ends.
-      if (isLiveRefresh && tabType === 'new' && refreshUpdatedItemIds.size > 0) {
-        let loadAttempts = 0;
-        let missingUpdatedIds = [...refreshUpdatedItemIds].filter(
-          (itemId) => !currentRenderedItemIds.has(itemId),
-        );
-
-        while (
-          missingUpdatedIds.length > 0 &&
-          hasMorePages &&
-          loadAttempts < MAX_REFRESH_LOAD_ATTEMPTS
-        ) {
-          loadAttempts += 1;
-          await controller.loadMorePage(onStateChange);
-          missingUpdatedIds = missingUpdatedIds.filter((itemId) => !currentRenderedItemIds.has(itemId));
-        }
-      }
     } finally {
       pendingTabType = null;
       syncTabVisualState();
-      syncClearRefreshButtonState();
     }
 
     if (!isLiveRefresh) {
@@ -1015,22 +946,9 @@ export const createFeedView = ({ container, controller }) => {
 
     listContainer = createItemsList();
     sentinel = createSentinel();
-    clearRefreshButton = createClearRefreshButton();
-
-    const handleClearRefreshClick = () => {
-      if (activeTabType !== 'new') {
-        return;
-      }
-
-      resetRefreshVisualState();
-      clearEndOfFeedCard(listContainer);
-      void handleTabClick('new');
-    };
-
-    clearRefreshButton.addEventListener('click', handleClearRefreshClick);
-    cleanupClearRefreshButtonListener = () => {
-      clearRefreshButton?.removeEventListener('click', handleClearRefreshClick);
-    };
+    const refreshUtility = createRefreshUtilityBar();
+    refreshUtilityBar = refreshUtility.element;
+    refreshSummaryNotice = refreshUtility.notice;
 
     const scrollTopButton = createScrollTopButton();
     const handleScrollTopClick = () => {
@@ -1042,13 +960,13 @@ export const createFeedView = ({ container, controller }) => {
     };
 
     if (hasCompleteShellTabs) {
-      appendChildren(container, [clearRefreshButton, listContainer, sentinel, scrollTopButton]);
+      appendChildren(container, [refreshUtilityBar, listContainer, sentinel, scrollTopButton]);
       bindTabButtons(shellTabButtons);
     } else {
       const fallbackTabs = createTabNavigation();
       appendChildren(container, [
         fallbackTabs.nav,
-        clearRefreshButton,
+        refreshUtilityBar,
         listContainer,
         sentinel,
         scrollTopButton,
@@ -1070,13 +988,12 @@ export const createFeedView = ({ container, controller }) => {
   const unmount = () => {
     cleanupTabListeners();
     cleanupTabListeners = () => {};
-    cleanupClearRefreshButtonListener();
-    cleanupClearRefreshButtonListener = () => {};
     cleanupScrollTopButtonListener();
     cleanupScrollTopButtonListener = () => {};
     mountedTabButtons = [];
     currentRenderedItemIds = new Set();
-    clearRefreshButton = undefined;
+    refreshUtilityBar = undefined;
+    refreshSummaryNotice = undefined;
     resetRefreshVisualState();
 
     // Disconnect observer to prevent memory leaks.
