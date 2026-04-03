@@ -19,14 +19,8 @@ export const FEED_TAB_SELECTORS = Object.freeze({
     '[data-testid="feed-tab-poll"]',
     '[data-testid="tab-polls"]',
   ]),
-  ask: Object.freeze([
-    '[data-testid="feed-tab-ask"]',
-    '[data-testid="tab-ask"]',
-  ]),
-  show: Object.freeze([
-    '[data-testid="feed-tab-show"]',
-    '[data-testid="tab-show"]',
-  ]),
+  ask: Object.freeze(['[data-testid="feed-tab-ask"]', '[data-testid="tab-ask"]']),
+  show: Object.freeze(['[data-testid="feed-tab-show"]', '[data-testid="tab-show"]']),
 });
 
 export const POST_LINK_SELECTORS = Object.freeze({

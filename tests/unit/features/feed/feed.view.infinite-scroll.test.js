@@ -270,8 +270,42 @@ describe('Feed View - Infinite Scroll', () => {
       // Simulate loading state.
       onStateChange(undefined, true, undefined, true);
 
+      const loadingScreen = container.querySelector('[data-testid="feed-loading-screen"]');
       const skeletons = container.querySelectorAll('[data-testid="skeleton-card"]');
+
+      expect(loadingScreen).toBeTruthy();
       expect(skeletons.length).toBeGreaterThan(0); // Multiple skeleton loaders shown.
+    });
+
+    it('marks the selected tab as pending until the switch request settles', async () => {
+      const view = createFeedView({ container, controller: mockController });
+
+      let settleSwitch;
+
+      mockController.mount.mockImplementation((onStateChange) => {
+        onStateChange([], false, undefined, true);
+      });
+
+      mockController.switchTab.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            settleSwitch = resolve;
+          }),
+      );
+
+      view.mount();
+
+      const targetTab = container.querySelector('[data-testid="feed-tab-new"]');
+      targetTab?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+
+      expect(targetTab?.classList.contains('is-pending')).toBe(true);
+
+      settleSwitch?.();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(targetTab?.classList.contains('is-pending')).toBe(false);
+      expect(targetTab?.classList.contains('is-active')).toBe(true);
     });
 
     it('replaces initial skeletons with real stories after the first page resolves', () => {

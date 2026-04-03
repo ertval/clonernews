@@ -12,8 +12,8 @@ import {
   POST_LINK_SELECTORS,
   parseItemIdFromUrl,
   readFirstNumericSignal,
-  waitForItemRoute,
   waitForAnySelector,
+  waitForItemRoute,
 } from './helpers.js';
 
 const COMMENT_ITEM_QUERY = COMMENT_ITEM_SELECTORS.join(', ');
@@ -23,6 +23,7 @@ const COMMENTS_FIXTURE_IDS = Object.freeze({
   commentPrimary: 9201,
   commentSecondary: 9202,
   commentNested: 9203,
+  commentDeepNested: 9204,
 });
 
 const COMMENTS_FIXTURE_ITEMS = Object.freeze({
@@ -32,7 +33,7 @@ const COMMENTS_FIXTURE_ITEMS = Object.freeze({
     by: 'fixture-story-author',
     time: 2_200_500,
     title: 'Fixture story with comments',
-    descendants: 3,
+    descendants: 4,
     score: 42,
     url: 'https://example.com/story/with-comments',
     kids: [COMMENTS_FIXTURE_IDS.commentPrimary, COMMENTS_FIXTURE_IDS.commentSecondary],
@@ -62,6 +63,15 @@ const COMMENTS_FIXTURE_ITEMS = Object.freeze({
     time: 2_200_485,
     text: '<p>Nested comment body</p>',
     parent: COMMENTS_FIXTURE_IDS.commentPrimary,
+    kids: [COMMENTS_FIXTURE_IDS.commentDeepNested],
+  }),
+  [COMMENTS_FIXTURE_IDS.commentDeepNested]: Object.freeze({
+    id: COMMENTS_FIXTURE_IDS.commentDeepNested,
+    type: 'comment',
+    by: 'fixture-comment-author-deep-nested',
+    time: 2_200_482,
+    text: '<p>Deep nested comment body</p>',
+    parent: COMMENTS_FIXTURE_IDS.commentNested,
     kids: [],
   }),
 });
@@ -110,7 +120,7 @@ const openCommentsPost = async (page) => {
 
   const hasStoriesTab = await hasAnySelector(page, FEED_TAB_SELECTORS.stories);
   if (hasStoriesTab) {
-    const storyTab = (await findFirstLocator(page, FEED_TAB_SELECTORS.stories));
+    const storyTab = await findFirstLocator(page, FEED_TAB_SELECTORS.stories);
     await storyTab.click();
   }
 
@@ -122,7 +132,7 @@ const openCommentsPost = async (page) => {
   for (let i = 0; i < count; i++) {
     const item = feedItems.nth(i);
     const commentsText = await item.locator('[data-testid="card-comments"]').textContent();
-    const commentCount = parseInt(commentsText) || 0;
+    const commentCount = Number.parseInt(commentsText, 10) || 0;
     if (commentCount > 10) {
       const link = item.locator('[data-testid="post-link"]');
       await link.click();
@@ -242,24 +252,18 @@ test('AUDIT-B-02 nested sub-comments render at ≥2 depth levels', async ({ page
     'AUDIT-B-02 dependency guard: no comments are rendered for depth checks.',
   );
 
-  // Check if any comment has data-depth > 0
-  const nestedComments = page.locator(`${COMMENT_ITEM_QUERY}[data-depth]:not([data-depth="0"])`);
-  const nestedCount = await nestedComments.count();
+  const depthValues = await comments.evaluateAll((nodes) =>
+    nodes
+      .map((node) => Number(node.getAttribute('data-depth')))
+      .filter((depth) => Number.isInteger(depth) && depth >= 0),
+  );
 
   test.skip(
-    nestedCount < 1,
-    'AUDIT-B-02 dependency guard: no nested comments (depth > 0) found in the current post.',
+    depthValues.length < 1,
+    'AUDIT-B-02 dependency guard: rendered comments do not expose depth metadata.',
   );
 
-  expect(nestedCount).toBeGreaterThan(0);
+  const maxDepth = depthValues.toSorted((leftDepth, rightDepth) => rightDepth - leftDepth)[0] ?? -1;
 
-  // Optionally check for deeper nesting if available
-  const deepNestedComments = page.locator(
-    `${COMMENT_ITEM_QUERY}[data-depth]:not([data-depth="0"]):not([data-depth="1"])`,
-  );
-  const deepNestedCount = await deepNestedComments.count();
-
-  if (deepNestedCount > 0) {
-    console.log(`Found ${deepNestedCount} comments at depth level 2 or more.`);
-  }
+  expect(maxDepth).toBeGreaterThanOrEqual(2);
 });
