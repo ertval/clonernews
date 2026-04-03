@@ -152,6 +152,14 @@ body {
   width: 100%;
 }
 
+/* Feed routes get a little breathing room so the content does not sit hard against the sticky header. */
+.app-route--feed {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.95rem, 1.4vw, 1.2rem);
+  padding-top: clamp(0.95rem, 1.4vw, 1.2rem);
+}
+
 /* Thin footer keeps authorship visible without competing with feature content. */
 .app-footer {
   border-top: 1px solid var(--color-border);
