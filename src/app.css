@@ -53,9 +53,9 @@ body {
   position: sticky;
   top: 0;
   z-index: 100;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-lg);
   padding: var(--space-md) var(--space-lg);
   border-bottom: 1px solid var(--color-border);
@@ -67,6 +67,7 @@ body {
 /* The site brand anchors the left edge with the logo/title and routes home on click. */
 .app-header__brand {
   display: flex;
+  justify-self: start;
   align-items: center;
   gap: var(--space-sm);
   text-decoration: none;
@@ -89,6 +90,34 @@ body {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* Feed tab rail lives in the sticky header so category changes remain visible while scrolling stories. */
+.app-header__feed-tabs {
+  grid-column: 2;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: none;
+}
+
+/* Header tabs reuse feed tab semantics while tightening spacing for the sticky toolbar context. */
+.app-header__feed-tab {
+  min-height: 2.15rem;
+  padding: 0.5rem 0.78rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+}
+
+/* Active feed tabs are clearly marked in the header to keep the current stream obvious. */
+.app-header__feed-tab.is-active {
+  border-color: rgba(255, 180, 92, 0.42);
+  background: rgba(255, 180, 92, 0.22);
+  color: var(--color-text-strong);
 }
 
 .app-header__nav-link {
@@ -121,6 +150,30 @@ body {
 .app-feature {
   flex: 1;
   width: 100%;
+}
+
+/* Feed routes get a little breathing room so the content does not sit hard against the sticky header. */
+.app-route--feed {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.95rem, 1.4vw, 1.2rem);
+  padding-top: clamp(0.95rem, 1.4vw, 1.2rem);
+}
+
+/* Thin footer keeps authorship visible without competing with feature content. */
+.app-footer {
+  border-top: 1px solid var(--color-border);
+  background: color-mix(in oklab, var(--color-surface), transparent 20%);
+  padding: 0.42rem 0.9rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(10px);
+}
+
+.app-footer span {
+  white-space: nowrap;
 }
 
 /* The boot screen uses grid layout to keep the startup copy centered and responsive. */
@@ -237,6 +290,16 @@ body {
     gap: var(--space-md);
   }
 
+  .app-header__feed-tabs {
+    justify-content: center;
+  }
+
+  .app-header__feed-tab {
+    min-height: 2.05rem;
+    padding: 0.48rem 0.7rem;
+    font-size: 0.68rem;
+  }
+
   .app-header__nav-link {
     font-size: 0.85rem;
   }
@@ -245,6 +308,7 @@ body {
 /* Mobile breakpoint: 375px to 767px - Stack vertically and compact layout. */
 @media (max-width: 767px) {
   .app-header {
+    display: flex;
     flex-direction: column;
     gap: var(--space-sm);
     padding: var(--space-sm);
@@ -261,6 +325,19 @@ body {
     flex-wrap: wrap;
   }
 
+  .app-header__feed-tabs {
+    grid-column: auto;
+    justify-self: auto;
+    max-width: 100%;
+    justify-content: center;
+  }
+
+  .app-header__feed-tab {
+    min-height: 1.95rem;
+    padding: 0.42rem 0.64rem;
+    font-size: 0.65rem;
+  }
+
   .app-header__nav-link {
     font-size: 0.8rem;
     padding: var(--space-xs);
@@ -272,5 +349,14 @@ body {
   .boot-screen {
     width: min(90vw, calc(100% - 1rem));
     padding: 2rem 0;
+  }
+
+  .app-footer {
+    font-size: 0.66rem;
+    padding: 0.38rem 0.62rem;
+  }
+
+  .app-footer span {
+    white-space: normal;
   }
 }

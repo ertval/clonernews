@@ -29,6 +29,7 @@ export const POST_DETAIL_TEST_IDS = Object.freeze({
   status: 'post-detail-status',
   metadata: 'post-detail-metadata',
   urlSection: 'post-detail-url-section',
+  urlLabel: 'post-detail-url-label',
   urlLink: 'post-detail-url-link',
   textSection: 'post-detail-text-section',
   textBody: 'post-detail-text-body',
@@ -173,6 +174,15 @@ export const createPostDetailView = ({ onBack } = {}) => {
     },
   });
 
+  // The URL label clarifies that the anchor points to the source article outside the app.
+  const urlLabel = createElement('span', {
+    className: 'post-detail__url-label',
+    text: 'Original Link:',
+    attributes: {
+      'data-testid': POST_DETAIL_TEST_IDS.urlLabel,
+    },
+  });
+
   // The outbound link uses explicit safe attributes because the target URL comes from API data.
   const urlLink = createElement('a', {
     className: 'post-detail__url-link',
@@ -208,7 +218,7 @@ export const createPostDetailView = ({ onBack } = {}) => {
   const pollView = createPollView();
 
   // Static assembly happens once so later renders only update text and visibility instead of rebuilding nodes.
-  urlSection.append(urlLink);
+  urlSection.append(urlLabel, urlLink);
   textSection.append(textBody);
   header.append(backButton, title, status, metadata);
   element.append(header, urlSection, textSection, pollView.element, commentsView.element);

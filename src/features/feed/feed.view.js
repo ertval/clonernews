@@ -3,7 +3,7 @@
  * Public API: createFeedView({ container, controller }) mounts and manages DOM updates.
  * Implementation notes: IntersectionObserver tracks sentinel element for page loads; uses DocumentFragment
  * for batch DOM insertions; observer cleanup prevents memory leaks; loading flag prevents duplicate requests.
-*/
+ */
 
 import './feed.css';
 import { appendChildren, clearElement, createElement } from '../../shared/dom-helpers.js';
@@ -19,6 +19,7 @@ import { formatRelativeTime } from '../../shared/time-format.js';
  * @typedef {Object} FeedView
  * @property {() => void} mount
  * @property {() => void} unmount
+ * @property {(tabType: string) => Promise<void>} selectTab
  */
 
 const FEED_TYPES = Object.freeze([
@@ -186,11 +187,10 @@ const createStoryCard = (item) => {
 };
 
 /**
- * Create the tab navigation bar.
- * @param {(tabType: string) => Promise<void>} onTabClick
- * @returns {HTMLElement}
+ * Create the fallback tab navigation bar when shell-level tabs are unavailable.
+ * @returns {{ nav: HTMLElement, tabButtons: Array<{ feedTypeId: string, button: HTMLButtonElement }> }}
  */
-const createTabNavigation = (onTabClick) => {
+const createTabNavigation = () => {
   const nav = createElement('nav', {
     className: 'feed__tabs',
     attributes: { 'data-testid': 'feed-tabs' },
@@ -203,18 +203,25 @@ const createTabNavigation = (onTabClick) => {
       attributes: {
         'data-testid': toTabTestId(feedType.id),
         'data-feed-type': feedType.id,
+        type: 'button',
       },
     });
 
-    button.addEventListener('click', () => {
-      void onTabClick(feedType.id);
-    });
-
-    return button;
+    return {
+      feedTypeId: feedType.id,
+      button,
+    };
   });
 
-  appendChildren(nav, tabButtons);
-  return nav;
+  appendChildren(
+    nav,
+    tabButtons.map((entry) => entry.button),
+  );
+
+  return {
+    nav,
+    tabButtons,
+  };
 };
 
 /**
@@ -320,6 +327,8 @@ export const createFeedView = ({ container, controller }) => {
   let listContainer;
   let sentinel;
   let intersectionObserver = null;
+  let cleanupTabListeners = () => {};
+  let mountedTabButtons = [];
 
   /**
    * Handle state changes from controller (items, loading, error, hasMore).
@@ -371,6 +380,45 @@ export const createFeedView = ({ container, controller }) => {
    */
   const handleTabClick = async (tabType) => {
     await controller.switchTab(tabType, onStateChange);
+
+    for (const tabEntry of mountedTabButtons) {
+      const isActiveTab = tabEntry.feedTypeId === tabType;
+      tabEntry.button.classList.toggle('is-active', isActiveTab);
+      tabEntry.button.setAttribute('aria-pressed', String(isActiveTab));
+    }
+  };
+
+  /**
+   * Attach click handlers to mounted tab buttons and mark the default selection.
+   * @param {Array<{ feedTypeId: string, button: HTMLElement }>} tabButtons
+   * @returns {void}
+   */
+  const bindTabButtons = (tabButtons) => {
+    const listenerCleanups = tabButtons.map((tabEntry) => {
+      const handleClick = () => {
+        void handleTabClick(tabEntry.feedTypeId);
+      };
+
+      tabEntry.button.addEventListener('click', handleClick);
+
+      return () => {
+        tabEntry.button.removeEventListener('click', handleClick);
+      };
+    });
+
+    cleanupTabListeners = () => {
+      for (const cleanup of listenerCleanups) {
+        cleanup();
+      }
+    };
+
+    mountedTabButtons = tabButtons;
+
+    for (const tabEntry of mountedTabButtons) {
+      const isDefaultTab = tabEntry.feedTypeId === 'top';
+      tabEntry.button.classList.toggle('is-active', isDefaultTab);
+      tabEntry.button.setAttribute('aria-pressed', String(isDefaultTab));
+    }
   };
 
   /**
@@ -395,12 +443,25 @@ export const createFeedView = ({ container, controller }) => {
   const mount = () => {
     clearElement(container);
 
-    // Build the view structure: tabs + list + sentinel.
-    const tabNav = createTabNavigation(handleTabClick);
+    // Prefer shell-level sticky tabs when available, with in-view fallback for isolated mounts.
+    const shellTabButtons = FEED_TYPES.map((feedType) => ({
+      feedTypeId: feedType.id,
+      button: document.querySelector(`[data-testid="${toTabTestId(feedType.id)}"]`),
+    })).filter((tabEntry) => tabEntry.button !== null);
+
+    const hasCompleteShellTabs = shellTabButtons.length === FEED_TYPES.length;
+
     listContainer = createItemsList();
     sentinel = createSentinel();
 
-    appendChildren(container, [tabNav, listContainer, sentinel]);
+    if (hasCompleteShellTabs) {
+      appendChildren(container, [listContainer, sentinel]);
+      bindTabButtons(shellTabButtons);
+    } else {
+      const fallbackTabs = createTabNavigation();
+      appendChildren(container, [fallbackTabs.nav, listContainer, sentinel]);
+      bindTabButtons(fallbackTabs.tabButtons);
+    }
 
     // Create IntersectionObserver to watch sentinel for page loads.
     intersectionObserver = new IntersectionObserver(handleSentinelIntersect, {
@@ -419,6 +480,10 @@ export const createFeedView = ({ container, controller }) => {
    * @returns {void}
    */
   const unmount = () => {
+    cleanupTabListeners();
+    cleanupTabListeners = () => {};
+    mountedTabButtons = [];
+
     // Disconnect observer to prevent memory leaks.
     if (intersectionObserver) {
       intersectionObserver.disconnect();
@@ -433,6 +498,7 @@ export const createFeedView = ({ container, controller }) => {
   return {
     mount,
     unmount,
+    selectTab: handleTabClick,
   };
 };
 

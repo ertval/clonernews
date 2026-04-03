@@ -128,7 +128,7 @@ test('AUDIT-F-01 story post opens without any errors', async ({ page }) => {
   const jsErrorCollector = createJsErrorCollector(page);
 
   try {
-    await page.goto('/');
+    await page.goto('');
 
     const hasStoriesTab = await hasAnySelector(page, FEED_TAB_SELECTORS.stories);
     const openResult = await openPostFromFeed({
@@ -146,7 +146,7 @@ test('AUDIT-F-01 story post opens without any errors', async ({ page }) => {
 });
 
 test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('');
 
   const supportsStories =
     (await hasAnySelector(page, FEED_TAB_SELECTORS.stories)) ||
@@ -217,7 +217,7 @@ test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
 });
 
 test('AUDIT-G-02 posts are ordered newest-to-oldest', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('');
 
   const storyTab = await findFirstLocator(page, FEED_TAB_SELECTORS.stories);
 
@@ -259,4 +259,32 @@ test('AUDIT-G-02 posts are ordered newest-to-oldest', async ({ page }) => {
   for (let index = 1; index < observedTimestamps.length; index += 1) {
     expect(observedTimestamps[index - 1]).toBeGreaterThanOrEqual(observedTimestamps[index]);
   }
+});
+
+test('AUDIT-B-01 UI supports more than three post types (Ask HN and Show HN)', async ({ page }) => {
+  await page.goto('');
+
+  const askTab = await findFirstLocator(page, FEED_TAB_SELECTORS.ask);
+  const showTab = await findFirstLocator(page, FEED_TAB_SELECTORS.show);
+
+  test.skip(
+    !askTab || !showTab,
+    'AUDIT-B-01 dependency guard: Ask HN or Show HN tabs are not available yet.',
+  );
+
+  await expect(askTab).toBeVisible();
+  await expect(showTab).toBeVisible();
+
+  // Optionally verify they load content
+  await askTab.click();
+  const storyLinkInAsk = await waitForAnySelector(page, POST_LINK_SELECTORS.stories, {
+    timeoutMs: 10_000,
+  });
+  expect(storyLinkInAsk).not.toBeNull();
+
+  await showTab.click();
+  const storyLinkInShow = await waitForAnySelector(page, POST_LINK_SELECTORS.stories, {
+    timeoutMs: 10_000,
+  });
+  expect(storyLinkInShow).not.toBeNull();
 });

@@ -78,7 +78,7 @@ test('AUDIT-F-03 poll post opens without any errors', async ({ page }) => {
   const jsErrorCollector = createJsErrorCollector(page);
 
   try {
-    await page.goto('/');
+    await page.goto('');
 
     const hasPollsTab = await hasAnySelector(page, FEED_TAB_SELECTORS.polls);
 

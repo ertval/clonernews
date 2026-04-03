@@ -26,6 +26,7 @@ const waitForCondition = async ({ evaluate, timeoutMs, pollIntervalMs = 250 }) =
 };
 
 test('AUDIT-G-04 UI notifies the user when post data updates', async ({ page }) => {
+  await page.goto('');
   test.setTimeout(45_000);
 
   let updatesCallCount = 0;
@@ -45,7 +46,7 @@ test('AUDIT-G-04 UI notifies the user when post data updates', async ({ page }) 
     });
   });
 
-  await page.goto('/');
+  await page.goto('');
 
   const observedTwoPolls = await waitForCondition({
     evaluate: async () => updatesCallCount >= 2,
@@ -85,7 +86,7 @@ test('AUDIT-G-05 live-data polling is throttled to at least every 5 seconds', as
   );
 
   try {
-    await page.goto('/');
+    await page.goto('');
 
     const observedEnoughPollRequests = await waitForCondition({
       evaluate: async () => requestTracker.entries.length >= 3,

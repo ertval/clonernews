@@ -5,7 +5,7 @@
   "type": "module",
   "description": "A polished Hacker News client built with vanilla JavaScript and Vite.",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --open /",
     "build": "vite build",
     "preview": "vite preview",
     "check": "biome check .",
