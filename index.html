@@ -13,18 +13,43 @@
     <!-- Shared app stylesheet keeps the welcome page visually consistent with the runtime shell. -->
     <link rel="stylesheet" href="/src/app.css" />
     <style>
+      .welcome-boot {
+        justify-items: center;
+        text-align: center;
+        width: min(84rem, calc(100% - 2rem));
+      }
+
+      .welcome-lede,
+      .welcome-supporting {
+        max-width: 62rem;
+      }
+
+      .welcome-tech-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, max-content));
+        justify-content: center;
+        gap: 0.75rem;
+      }
+
       .welcome-panel {
-        max-width: 42rem;
-        margin: 0;
-        padding: 1rem 1.1rem;
+        width: min(76rem, 100%);
+        margin: 0 auto;
+        padding: 1.2rem 1.3rem;
+        text-align: left;
         border: 1px solid var(--color-border);
         border-radius: 1rem;
         background: color-mix(in oklab, var(--color-surface), transparent 18%);
         box-shadow: var(--shadow-soft);
       }
 
+      .welcome-panel h2 {
+        margin: 0 0 0.7rem;
+        color: var(--color-text-strong);
+        font-size: clamp(1.15rem, 1.6vw, 1.4rem);
+      }
+
       .welcome-list {
-        margin: 0.8rem 0 0;
+        margin: 0.9rem 0 0;
         padding-left: 1.2rem;
         color: var(--color-text-muted);
       }
@@ -36,6 +61,7 @@
       .welcome-actions {
         display: flex;
         flex-wrap: wrap;
+        justify-content: center;
         gap: 0.75rem;
       }
 
@@ -58,6 +84,22 @@
         filter: brightness(1.04);
         transform: translateY(-1px);
       }
+
+      @media (max-width: 980px) {
+        .welcome-tech-grid {
+          grid-template-columns: repeat(3, minmax(0, max-content));
+        }
+      }
+
+      @media (max-width: 640px) {
+        .welcome-tech-grid {
+          grid-template-columns: repeat(2, minmax(0, max-content));
+        }
+
+        .welcome-panel {
+          width: 100%;
+        }
+      }
     </style>
   </head>
   <body>
@@ -67,32 +109,39 @@
       </header>
       <main class="app-main" role="main">
         <div class="app-feature">
-          <section class="boot-screen" aria-labelledby="welcome-title">
+          <section class="boot-screen welcome-boot" aria-labelledby="welcome-title">
             <p class="eyebrow">Welcome · Intro Experience</p>
             <h1 id="welcome-title" class="display-title">clonernews</h1>
-            <p class="lede">
+            <p class="lede welcome-lede">
               A clean, fast Hacker News client built with vanilla JavaScript, feature-first
               architecture, and an accessible, typography-driven UI.
             </p>
-            <div class="pill-row" aria-label="Implementation highlights">
+            <div class="welcome-tech-grid" aria-label="Implementation highlights">
               <span class="pill">⚡ Vite + ESM</span>
               <span class="pill">🧭 Hash Router</span>
-              <span class="pill">🧱 Core / Infra / Features layering</span>
-              <span class="pill">🧪 Vitest + Playwright audit suite</span>
-              <span class="pill">🔒 DOMPurify for API HTML safety</span>
+              <span class="pill">🧪 Vitest</span>
+              <span class="pill">🎭 Playwright</span>
+              <span class="pill">🧹 Biome</span>
+              <span class="pill">🧱 Feature-first architecture</span>
+              <span class="pill">🔒 DOMPurify safety policy</span>
+              <span class="pill">📦 Core / Infra / Shared layers</span>
+              <span class="pill">♻️ Result-pattern API flow</span>
+              <span class="pill">✅ CI quality gates</span>
             </div>
-            <div class="welcome-panel" aria-label="Current phase and roadmap summary">
-              <p class="supporting-copy">
-                Current phase: feature completion and release hardening. Most core flows are in
-                place (feed, post detail, comments, live updates). Remaining focus areas are poll
-                experience completion, app-shell final sign-off, bonus audit coverage, performance
-                and accessibility QA, and deployment hardening.
+            <div class="welcome-panel" aria-label="Project highlights and implementation summary">
+              <h2>What this deliverable includes</h2>
+              <p class="supporting-copy welcome-supporting">
+                clonernews is a polished static Hacker News client with clear architectural
+                boundaries, expressive UI foundations, and a strict safety posture. The app is
+                organized by domain intent: pure core use-cases, infrastructure adapters for I/O,
+                shared primitives, and feature-local views/controllers.
               </p>
               <ul class="welcome-list">
-                <li>Finish poll-specific view and interaction polish.</li>
-                <li>Close final app-shell responsive and routing checks.</li>
-                <li>Complete bonus and non-functional audit gates.</li>
-                <li>Finalize deployment pipeline and release checklist.</li>
+                <li>Editorial dark visual direction with typography-first design tokens.</li>
+                <li>Hash-based routing for static hosting compatibility.</li>
+                <li>HN API adapter, cache adapter, throttling, and core use-cases are integrated.</li>
+                <li>Feed, post detail, comments, live updates, and audit-friendly test hooks.</li>
+                <li>Unit, integration, and e2e audit coverage with quality/policy gate scripts.</li>
               </ul>
             </div>
             <div class="welcome-actions">
@@ -100,7 +149,6 @@
             </div>
           </section>
         </div>
-      </div>
       </main>
     </div>
   </body>

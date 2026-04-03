@@ -18,11 +18,62 @@
     <div id="app">
       <!-- The sticky header provides site branding and navigation across routes. -->
       <header class="app-header" role="banner">
-        <a href="#/" class="app-header__brand" data-testid="app-header-brand">
+        <a href="/" class="app-header__brand" data-testid="app-header-brand">
           🗞️ clonernews
         </a>
-        <nav class="app-header__nav" aria-label="Main navigation">
-          <a href="#/" class="app-header__nav-link" data-testid="nav-feed">Feed</a>
+        <nav
+          class="app-header__nav app-header__feed-tabs"
+          aria-label="Feed navigation"
+          data-testid="feed-tabs"
+        >
+          <button
+            type="button"
+            class="feed__tab-button app-header__feed-tab"
+            data-testid="feed-tab-top"
+            data-feed-type="top"
+          >
+            Top
+          </button>
+          <button
+            type="button"
+            class="feed__tab-button app-header__feed-tab"
+            data-testid="feed-tab-new"
+            data-feed-type="new"
+          >
+            New
+          </button>
+          <button
+            type="button"
+            class="feed__tab-button app-header__feed-tab"
+            data-testid="feed-tab-jobs"
+            data-feed-type="job"
+          >
+            Jobs
+          </button>
+          <button
+            type="button"
+            class="feed__tab-button app-header__feed-tab"
+            data-testid="feed-tab-polls"
+            data-feed-type="poll"
+          >
+            Polls
+          </button>
+          <button
+            type="button"
+            class="feed__tab-button app-header__feed-tab"
+            data-testid="feed-tab-ask"
+            data-feed-type="ask"
+          >
+            Ask HN
+          </button>
+          <button
+            type="button"
+            class="feed__tab-button app-header__feed-tab"
+            data-testid="feed-tab-show"
+            data-feed-type="show"
+          >
+            Show HN
+          </button>
         </nav>
       </header>
       <!-- The main content area hosts routed feature views. -->

@@ -91,6 +91,32 @@ body {
   padding: 0;
 }
 
+/* Feed tab rail lives in the sticky header so category changes remain visible while scrolling stories. */
+.app-header__feed-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  max-width: 70%;
+}
+
+/* Header tabs reuse feed tab semantics while tightening spacing for the sticky toolbar context. */
+.app-header__feed-tab {
+  min-height: 2.15rem;
+  padding: 0.5rem 0.78rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+}
+
+/* Active feed tabs are clearly marked in the header to keep the current stream obvious. */
+.app-header__feed-tab.is-active {
+  border-color: rgba(255, 180, 92, 0.42);
+  background: rgba(255, 180, 92, 0.22);
+  color: var(--color-text-strong);
+}
+
 .app-header__nav-link {
   color: var(--color-text-muted);
   font-size: 0.9rem;
@@ -237,6 +263,17 @@ body {
     gap: var(--space-md);
   }
 
+  .app-header__feed-tabs {
+    max-width: 72%;
+    justify-content: flex-end;
+  }
+
+  .app-header__feed-tab {
+    min-height: 2.05rem;
+    padding: 0.48rem 0.7rem;
+    font-size: 0.68rem;
+  }
+
   .app-header__nav-link {
     font-size: 0.85rem;
   }
@@ -259,6 +296,17 @@ body {
     width: 100%;
     gap: var(--space-sm);
     flex-wrap: wrap;
+  }
+
+  .app-header__feed-tabs {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+
+  .app-header__feed-tab {
+    min-height: 1.95rem;
+    padding: 0.42rem 0.64rem;
+    font-size: 0.65rem;
   }
 
   .app-header__nav-link {
