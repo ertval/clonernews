@@ -120,6 +120,14 @@ body {
   color: var(--color-text-strong);
 }
 
+/* Pending state keeps tap/click feedback visible while the feed is still loading. */
+.app-header__feed-tab.is-pending {
+  transform: translateY(1px) scale(0.985);
+  border-color: rgba(255, 180, 92, 0.36);
+  background: rgba(255, 180, 92, 0.28);
+  color: var(--color-text-strong);
+}
+
 .app-header__nav-link {
   color: var(--color-text-muted);
   font-size: 0.9rem;

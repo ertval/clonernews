@@ -31,6 +31,10 @@ const FEED_TYPES = Object.freeze([
   { id: 'show', label: 'Show HN' },
 ]);
 
+const FEED_TYPE_LABELS = Object.freeze(
+  Object.fromEntries(FEED_TYPES.map((feedType) => [feedType.id, feedType.label])),
+);
+
 const TAB_TEST_IDS_BY_FEED_TYPE = Object.freeze({
   top: 'feed-tab-top',
   new: 'feed-tab-new',
@@ -68,6 +72,8 @@ const toDetailHref = (itemId) => `#/item/${itemId}`;
 
 const toTabTestId = (feedTypeId) => TAB_TEST_IDS_BY_FEED_TYPE[feedTypeId] ?? `tab-${feedTypeId}`;
 
+const toFeedLabel = (feedTypeId) => FEED_TYPE_LABELS[feedTypeId] ?? 'Feed';
+
 /**
  * Create a skeleton card placeholder for loading state.
  * @returns {HTMLElement}
@@ -76,6 +82,51 @@ const createSkeletonCard = () => {
   return createElement('div', {
     className: 'feed-card feed-card--skeleton',
     attributes: { 'data-testid': 'skeleton-card' },
+  });
+};
+
+/**
+ * Create an animated loading panel that sits above skeleton placeholders.
+ * @param {string} feedTypeId
+ * @returns {HTMLElement}
+ */
+const createLoadingScreen = (feedTypeId) => {
+  const feedLabel = toFeedLabel(feedTypeId);
+
+  return createElement('section', {
+    className: 'feed__loading-screen',
+    attributes: {
+      'data-testid': 'feed-loading-screen',
+      'aria-live': 'polite',
+    },
+    children: [
+      createElement('p', {
+        className: 'feed__loading-eyebrow',
+        text: `${feedLabel} stream selected`,
+      }),
+      createElement('h3', {
+        className: 'feed__loading-title',
+        text: `Loading ${feedLabel} posts`,
+      }),
+      createElement('p', {
+        className: 'feed__loading-copy',
+        text: 'Curating fresh stories for this feed type.',
+      }),
+      createElement('div', {
+        className: 'feed__loading-orbit',
+        attributes: {
+          'aria-hidden': 'true',
+        },
+        children: [
+          createElement('span', {
+            className: 'feed__loading-orbit-ring',
+          }),
+          createElement('span', {
+            className: 'feed__loading-orbit-dot',
+          }),
+        ],
+      }),
+    ],
   });
 };
 
@@ -254,10 +305,13 @@ const createSentinel = () => {
  * @param {HTMLElement} listContainer
  * @returns {void}
  */
-const renderSkeletons = (listContainer) => {
+const renderSkeletons = (listContainer, feedTypeId = 'top') => {
   clearElement(listContainer);
+
+  const loadingScreen = createLoadingScreen(feedTypeId);
   const skeletons = Array.from({ length: 10 }, createSkeletonCard);
-  appendChildren(listContainer, skeletons);
+
+  appendChildren(listContainer, [loadingScreen, ...skeletons]);
 };
 
 /**
@@ -329,6 +383,21 @@ export const createFeedView = ({ container, controller }) => {
   let intersectionObserver = null;
   let cleanupTabListeners = () => {};
   let mountedTabButtons = [];
+  let activeTabType = 'top';
+  let pendingTabType = null;
+  let loadingTabType = 'top';
+
+  const syncTabVisualState = () => {
+    for (const tabEntry of mountedTabButtons) {
+      const isActiveTab = tabEntry.feedTypeId === activeTabType;
+      const isPendingTab = tabEntry.feedTypeId === pendingTabType;
+
+      tabEntry.button.classList.toggle('is-active', isActiveTab);
+      tabEntry.button.classList.toggle('is-pending', isPendingTab);
+      tabEntry.button.setAttribute('aria-pressed', String(isActiveTab));
+      tabEntry.button.setAttribute('aria-busy', String(isPendingTab));
+    }
+  };
 
   /**
    * Handle state changes from controller (items, loading, error, hasMore).
@@ -342,7 +411,7 @@ export const createFeedView = ({ container, controller }) => {
   const onStateChange = (items, isLoading, error, hasMore) => {
     // Loading state: show skeletons for initial load.
     if (isLoading) {
-      renderSkeletons(listContainer);
+      renderSkeletons(listContainer, loadingTabType);
       return;
     }
 
@@ -379,12 +448,16 @@ export const createFeedView = ({ container, controller }) => {
    * @returns {Promise<void>}
    */
   const handleTabClick = async (tabType) => {
-    await controller.switchTab(tabType, onStateChange);
+    loadingTabType = tabType;
+    pendingTabType = tabType;
+    syncTabVisualState();
 
-    for (const tabEntry of mountedTabButtons) {
-      const isActiveTab = tabEntry.feedTypeId === tabType;
-      tabEntry.button.classList.toggle('is-active', isActiveTab);
-      tabEntry.button.setAttribute('aria-pressed', String(isActiveTab));
+    try {
+      await controller.switchTab(tabType, onStateChange);
+      activeTabType = tabType;
+    } finally {
+      pendingTabType = null;
+      syncTabVisualState();
     }
   };
 
@@ -414,11 +487,10 @@ export const createFeedView = ({ container, controller }) => {
 
     mountedTabButtons = tabButtons;
 
-    for (const tabEntry of mountedTabButtons) {
-      const isDefaultTab = tabEntry.feedTypeId === 'top';
-      tabEntry.button.classList.toggle('is-active', isDefaultTab);
-      tabEntry.button.setAttribute('aria-pressed', String(isDefaultTab));
-    }
+    activeTabType = 'top';
+    pendingTabType = null;
+    loadingTabType = 'top';
+    syncTabVisualState();
   };
 
   /**
