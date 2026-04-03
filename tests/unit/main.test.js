@@ -95,7 +95,13 @@ const createFeedHarness = () => {
       element.remove();
     });
 
-    return { mount, unmount, selectTab, refreshActiveTab };
+    return {
+      mount,
+      unmount,
+      selectTab,
+      applyRefreshMarkers,
+      clearRefreshMarkers,
+    };
   });
 
   return {
@@ -279,8 +285,8 @@ describe('main app route wiring', () => {
     app.stop();
   });
 
-  it('refreshes the currently selected New feed when the banner refresh action is clicked', async () => {
-    // New-feed refresh should trigger a second tab fetch so users immediately see the latest card state.
+  it('applies refresh markers on the current feed when the banner refresh action is clicked', async () => {
+    // Refresh should only apply marker symbols and keep the current feed/tab selection unchanged.
     const featureContainer = createTestContainer();
     const feedHarness = createFeedHarness();
     const router = createFakeRouter({
@@ -292,7 +298,6 @@ describe('main app route wiring', () => {
     const unmount = vi.fn();
     const destroy = vi.fn();
 
-    // The test banner view surfaces an explicit refresh button that forwards click events to onRefresh.
     const createLiveBannerViewImpl = vi.fn(({ onRefresh }) => {
       const element = document.createElement('section');
       const refreshButton = document.createElement('button');
@@ -310,7 +315,6 @@ describe('main app route wiring', () => {
       };
     });
 
-    // The banner controller mock calls the shell-provided onRefresh callback during refresh().
     const createLiveBannerControllerImpl = vi.fn(({ onRefresh }) => ({
       mount,
       unmount,
@@ -342,13 +346,13 @@ describe('main app route wiring', () => {
 
     expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
     expect(feedHarness.selectTab).toHaveBeenLastCalledWith('new');
-    expect(feedHarness.refreshActiveTab).toHaveBeenCalledTimes(1);
+    expect(feedHarness.applyRefreshMarkers).toHaveBeenCalledWith([]);
 
     app.stop();
   });
 
-  it('switches to New feed when banner refresh is clicked from a non-New tab', async () => {
-    // Refresh from non-New tabs should route behavior to New so updated posts are surfaced there.
+  it('keeps the current feed and applies markers when refresh is clicked from a non-New tab', async () => {
+    // Refresh should preserve active feed context and only update marker state.
     const featureContainer = createTestContainer();
     const feedHarness = createFeedHarness();
     const router = createFakeRouter(feedRoute);
@@ -358,7 +362,7 @@ describe('main app route wiring', () => {
     let updatesSubscriber = null;
 
     const createLiveBannerViewImpl = vi.fn(({ onRefresh }) => {
-        expect(feedHarness.applyRefreshMarkers).toHaveBeenCalledWith([]);
+      const element = document.createElement('section');
       const refreshButton = document.createElement('button');
       refreshButton.type = 'button';
       refreshButton.dataset.testid = 'live-banner-refresh';
@@ -414,22 +418,15 @@ describe('main app route wiring', () => {
     refreshButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushMicrotasks();
 
+    expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
     expect(feedHarness.selectTab).toHaveBeenNthCalledWith(1, 'top');
-    expect(feedHarness.selectTab).toHaveBeenNthCalledWith(
-      2,
-      'new',
-      expect.objectContaining({
-        isLiveRefresh: true,
-        updatedItemIds: [901, 902],
-      }),
-    );
-    expect(feedHarness.refreshActiveTab).not.toHaveBeenCalled();
+    expect(feedHarness.applyRefreshMarkers).toHaveBeenCalledWith([901, 902]);
 
     app.stop();
   });
 
-  it('clears pending updates from banner without refreshing feed when clear is clicked', async () => {
-    // Clear action should dismiss pending popup state without loading a feed tab.
+  it('clears pending updates from banner and removes active refresh markers when clear is clicked', async () => {
+    // Clear should dismiss popup state and clear marker badges without switching tabs.
     const featureContainer = createTestContainer();
     const feedHarness = createFeedHarness();
     const router = createFakeRouter(feedRoute);
@@ -439,7 +436,7 @@ describe('main app route wiring', () => {
       const element = document.createElement('section');
       const clearButton = document.createElement('button');
       clearButton.type = 'button';
-        expect(feedHarness.applyRefreshMarkers).toHaveBeenCalledWith([901, 902]);
+      clearButton.dataset.testid = 'live-banner-clear';
       clearButton.addEventListener('click', () => {
         onClear();
       });
@@ -495,7 +492,8 @@ describe('main app route wiring', () => {
 
     expect(clear).toHaveBeenCalledTimes(1);
     expect(feedHarness.selectTab).toHaveBeenCalledTimes(1);
-    expect(feedHarness.refreshActiveTab).not.toHaveBeenCalled();
+    expect(feedHarness.clearRefreshMarkers).toHaveBeenCalledTimes(1);
+    expect(feedHarness.applyRefreshMarkers).not.toHaveBeenCalled();
 
     app.stop();
   });
@@ -511,7 +509,7 @@ describe('main app route wiring', () => {
       params: { feedType: 'new' },
     });
 
-        expect(feedHarness.clearRefreshMarkers).toHaveBeenCalledTimes(1);
+    const app = createApp({
       featureContainer,
       router,
       feedController: feedHarness.feedController,
