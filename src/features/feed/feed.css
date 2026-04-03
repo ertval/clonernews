@@ -312,6 +312,28 @@
   animation: pulse 1.5s ease-in-out infinite;
 }
 
+/* Bottom loading card keeps pagination feedback visible while preserving existing cards on screen. */
+.feed-card--loading-more {
+  min-height: 4.2rem;
+  padding: 0.95rem 1.1rem;
+  border-style: dashed;
+  border-color: rgba(255, 180, 92, 0.28);
+  background:
+    linear-gradient(120deg, rgba(255, 180, 92, 0.12), rgba(255, 255, 255, 0.02) 54%),
+    rgba(255, 255, 255, 0.02);
+  animation: pulse 1.15s ease-in-out infinite;
+}
+
+/* Inline loading copy keeps the pagination state obvious without introducing another heavy panel. */
+.feed-card__loading-more-copy {
+  margin: 0;
+  color: var(--color-accent-soft);
+  font-size: 0.86rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
 /* The loading pulse stays subtle so the feed does not flash aggressively. */
 @keyframes pulse {
   0% {
@@ -515,6 +537,13 @@
   .feed-card--skeleton .feed-card__time,
   .feed-card--skeleton .feed-card__comments {
     background: rgba(15, 23, 42, 0.08);
+  }
+
+  .feed-card--loading-more {
+    border-color: rgba(217, 119, 6, 0.32);
+    background:
+      linear-gradient(120deg, rgba(217, 119, 6, 0.12), rgba(255, 255, 255, 0.04) 54%),
+      rgba(15, 23, 42, 0.02);
   }
 }
 

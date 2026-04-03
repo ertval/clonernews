@@ -131,6 +131,26 @@ const createLoadingScreen = (feedTypeId) => {
 };
 
 /**
+ * Create a compact loading card that appears while the next page is being fetched.
+ * @returns {HTMLElement}
+ */
+const createLoadMoreCard = () => {
+  return createElement('article', {
+    className: 'feed-card feed-card--loading-more',
+    attributes: {
+      'data-testid': 'feed-loading-more-card',
+      'aria-live': 'polite',
+    },
+    children: [
+      createElement('p', {
+        className: 'feed-card__loading-more-copy',
+        text: 'Loading more posts...',
+      }),
+    ],
+  });
+};
+
+/**
  * Create a story/job card from an HN item.
  * @param {Object} item - HN item with id, title, score, by, time, descendants
  * @returns {HTMLElement}
@@ -341,6 +361,34 @@ const appendStoryCards = (listContainer, items) => {
 };
 
 /**
+ * Show a loading card at the bottom of an already-rendered feed.
+ * @param {HTMLElement} listContainer
+ * @returns {void}
+ */
+const renderLoadMoreCard = (listContainer) => {
+  const existingLoadMoreCard = listContainer.querySelector('[data-testid="feed-loading-more-card"]');
+
+  if (existingLoadMoreCard !== null) {
+    return;
+  }
+
+  listContainer.append(createLoadMoreCard());
+};
+
+/**
+ * Remove the bottom loading card once pagination request settles.
+ * @param {HTMLElement} listContainer
+ * @returns {void}
+ */
+const clearLoadMoreCard = (listContainer) => {
+  const existingLoadMoreCard = listContainer.querySelector('[data-testid="feed-loading-more-card"]');
+
+  if (existingLoadMoreCard !== null) {
+    existingLoadMoreCard.remove();
+  }
+};
+
+/**
  * Render error message.
  * @param {HTMLElement} listContainer
  * @param {string} errorMessage
@@ -386,6 +434,63 @@ export const createFeedView = ({ container, controller }) => {
   let activeTabType = 'top';
   let pendingTabType = null;
   let loadingTabType = 'top';
+  let hasMorePages = true;
+  let isLoadingMore = false;
+
+  // Keep tab switches predictable by always resetting viewport position before loading a new feed.
+  const scrollViewportToTop = () => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const isJsDomEnvironment =
+      typeof window.navigator !== 'undefined' &&
+      typeof window.navigator.userAgent === 'string' &&
+      window.navigator.userAgent.toLowerCase().includes('jsdom');
+
+    if (!isJsDomEnvironment && typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      } catch {
+        // Browsers that reject object-form scroll options still get the scrollTop fallback below.
+      }
+    }
+
+    if (document.documentElement) {
+      document.documentElement.scrollTop = 0;
+    }
+
+    if (document.body) {
+      document.body.scrollTop = 0;
+    }
+  };
+
+  // Recreate and observe the sentinel whenever pagination becomes available again.
+  const ensureObserverConnected = () => {
+    if (!sentinel || !hasMorePages) {
+      return;
+    }
+
+    if (!intersectionObserver) {
+      intersectionObserver = new IntersectionObserver(handleSentinelIntersect, {
+        root: null,
+        rootMargin: '100px',
+        threshold: 0.01,
+      });
+    }
+
+    intersectionObserver.observe(sentinel);
+  };
+
+  // Disconnect observer when the current feed exhausts available pages.
+  const disconnectObserver = () => {
+    if (!intersectionObserver) {
+      return;
+    }
+
+    intersectionObserver.disconnect();
+    intersectionObserver = null;
+  };
 
   const syncTabVisualState = () => {
     for (const tabEntry of mountedTabButtons) {
@@ -409,9 +514,18 @@ export const createFeedView = ({ container, controller }) => {
    * @returns {void}
    */
   const onStateChange = (items, isLoading, error, hasMore) => {
+    hasMorePages = hasMore;
+
+    // Any settled state should clear pagination loading affordance.
+    if (!isLoading) {
+      isLoadingMore = false;
+      clearLoadMoreCard(listContainer);
+    }
+
     // Loading state: show skeletons for initial load.
     if (isLoading) {
       renderSkeletons(listContainer, loadingTabType);
+      ensureObserverConnected();
       return;
     }
 
@@ -436,10 +550,12 @@ export const createFeedView = ({ container, controller }) => {
     }
 
     // Update observer based on hasMore: disconnect if no more pages to load.
-    if (!hasMore && intersectionObserver) {
-      intersectionObserver.disconnect();
-      intersectionObserver = null;
+    if (!hasMorePages) {
+      disconnectObserver();
+      return;
     }
+
+    ensureObserverConnected();
   };
 
   /**
@@ -448,6 +564,7 @@ export const createFeedView = ({ container, controller }) => {
    * @returns {Promise<void>}
    */
   const handleTabClick = async (tabType) => {
+    scrollViewportToTop();
     loadingTabType = tabType;
     pendingTabType = tabType;
     syncTabVisualState();
@@ -502,9 +619,23 @@ export const createFeedView = ({ container, controller }) => {
   const handleSentinelIntersect = (entries) => {
     for (const entry of entries) {
       // Trigger load only when sentinel enters viewport.
-      if (entry.isIntersecting) {
-        void controller.loadMorePage(onStateChange);
+      if (!entry.isIntersecting || isLoadingMore || !hasMorePages) {
+        continue;
       }
+
+      const hasRenderedStories = listContainer.querySelector('[data-item-id]') !== null;
+
+      if (!hasRenderedStories) {
+        continue;
+      }
+
+      isLoadingMore = true;
+      renderLoadMoreCard(listContainer);
+
+      void Promise.resolve(controller.loadMorePage(onStateChange)).finally(() => {
+        isLoadingMore = false;
+        clearLoadMoreCard(listContainer);
+      });
     }
   };
 
@@ -536,12 +667,7 @@ export const createFeedView = ({ container, controller }) => {
     }
 
     // Create IntersectionObserver to watch sentinel for page loads.
-    intersectionObserver = new IntersectionObserver(handleSentinelIntersect, {
-      root: null, // Viewport
-      rootMargin: '100px', // Load before sentinel fully visible
-      threshold: 0.01,
-    });
-    intersectionObserver.observe(sentinel);
+    ensureObserverConnected();
 
     // Initialize with default feed on first page.
     controller.mount(onStateChange);

@@ -99,6 +99,62 @@ describe('Feed View - Infinite Scroll', () => {
 
       expect(mockObserverInstance.disconnect).toHaveBeenCalled();
     });
+
+    it('reconnects observer when switching to a tab with more pages after an exhausted tab', async () => {
+      const observerInstances = [];
+
+      global.IntersectionObserver = vi.fn((_callback) => {
+        const observerInstance = {
+          observe: vi.fn(),
+          disconnect: vi.fn(),
+        };
+
+        observerInstances.push(observerInstance);
+        return observerInstance;
+      });
+
+      let onStateChange;
+
+      mockController.mount.mockImplementation((callback) => {
+        onStateChange = callback;
+        callback(
+          [{ id: 1, title: 'Ask 1', by: 'asker', time: 1000, score: 1, descendants: 0 }],
+          false,
+          undefined,
+          true,
+        );
+      });
+
+      mockController.switchTab.mockImplementation(async (_tabType, callback) => {
+        callback(
+          [{ id: 2, title: 'Top 1', by: 'topper', time: 2000, score: 2, descendants: 0 }],
+          false,
+          undefined,
+          true,
+        );
+      });
+
+      const view = createFeedView({ container, controller: mockController });
+      view.mount();
+
+      expect(observerInstances.length).toBe(1);
+
+      // Simulate feed exhaustion on current tab.
+      onStateChange(
+        [{ id: 1, title: 'Ask 1', by: 'asker', time: 1000, score: 1, descendants: 0 }],
+        false,
+        undefined,
+        false,
+      );
+
+      expect(observerInstances[0].disconnect).toHaveBeenCalled();
+
+      // Switching tabs with hasMore=true should recreate and observe a fresh sentinel observer.
+      await view.selectTab('top');
+
+      expect(observerInstances.length).toBe(2);
+      expect(observerInstances[1].observe).toHaveBeenCalled();
+    });
   });
 
   describe('State changes and rendering', () => {
@@ -277,6 +333,59 @@ describe('Feed View - Infinite Scroll', () => {
       expect(skeletons.length).toBeGreaterThan(0); // Multiple skeleton loaders shown.
     });
 
+    it('shows a bottom loading card while the next page is loading', async () => {
+      let observerCallback;
+      let settleLoadMore;
+
+      global.IntersectionObserver = vi.fn((callback) => {
+        observerCallback = callback;
+        return {
+          observe: vi.fn(),
+          disconnect: vi.fn(),
+          unobserve: vi.fn(),
+        };
+      });
+
+      mockController.mount.mockImplementation((onStateChange) => {
+        onStateChange(
+          [{ id: 1, title: 'Story 1', by: 'user1', time: 1000, score: 10, descendants: 5 }],
+          false,
+          undefined,
+          true,
+        );
+      });
+
+      mockController.loadMorePage.mockImplementation(
+        (onStateChange) =>
+          new Promise((resolve) => {
+            settleLoadMore = () => {
+              onStateChange(
+                [{ id: 2, title: 'Story 2', by: 'user2', time: 2000, score: 20, descendants: 10 }],
+                false,
+                undefined,
+                true,
+              );
+              resolve();
+            };
+          }),
+      );
+
+      const view = createFeedView({ container, controller: mockController });
+      view.mount();
+
+      observerCallback?.([{ isIntersecting: true }]);
+
+      const loadingMoreCard = container.querySelector('[data-testid="feed-loading-more-card"]');
+      expect(loadingMoreCard).toBeTruthy();
+
+      settleLoadMore?.();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const loadingMoreCardAfterLoad = container.querySelector('[data-testid="feed-loading-more-card"]');
+      expect(loadingMoreCardAfterLoad).toBeNull();
+    });
+
     it('marks the selected tab as pending until the switch request settles', async () => {
       const view = createFeedView({ container, controller: mockController });
 
@@ -306,6 +415,27 @@ describe('Feed View - Infinite Scroll', () => {
 
       expect(targetTab?.classList.contains('is-pending')).toBe(false);
       expect(targetTab?.classList.contains('is-active')).toBe(true);
+    });
+
+    it('resets scroll position to top when switching tabs', async () => {
+      mockController.mount.mockImplementation((onStateChange) => {
+        onStateChange([], false, undefined, true);
+      });
+
+      mockController.switchTab.mockImplementation(async (_tabType, onStateChange) => {
+        onStateChange([], false, undefined, true);
+      });
+
+      const view = createFeedView({ container, controller: mockController });
+      view.mount();
+
+      document.documentElement.scrollTop = 260;
+      document.body.scrollTop = 140;
+
+      await view.selectTab('ask');
+
+      expect(document.documentElement.scrollTop).toBe(0);
+      expect(document.body.scrollTop).toBe(0);
     });
 
     it('replaces initial skeletons with real stories after the first page resolves', () => {
