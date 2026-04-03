@@ -80,7 +80,7 @@ test.beforeEach(async ({ page }) => {
 
 test('LANDING-R-01 welcome page opens the app feed via Open app CTA', async ({ page }) => {
   // Root navigation must show landing first so users can explicitly enter the SPA shell.
-  await page.goto('/clonernews/');
+  await page.goto('/');
 
   const landingRoot = page.getByTestId('welcome-root');
   const openAppButton = page.getByTestId('welcome-open-app');
@@ -90,7 +90,7 @@ test('LANDING-R-01 welcome page opens the app feed via Open app CTA', async ({ p
 
   await openAppButton.click();
 
-  await expect(page).toHaveURL(/\/clonernews\/clonernews\/index\.html#\/$/);
+  await expect(page).toHaveURL(/\/clonernews\/index\.html#\/feed\/top$/);
   await expect(page.getByTestId('app-feed-route')).toBeVisible();
 });
 
@@ -98,12 +98,12 @@ test('LANDING-R-02 refresh keeps the active app hash route instead of returning 
   page,
 }) => {
   // Route persistence on reload is critical for static hosting and deep-link reliability.
-  await page.goto('/clonernews/');
+  await page.goto('/');
 
   const openAppButton = page.getByTestId('welcome-open-app');
   await openAppButton.click();
 
-  await expect(page).toHaveURL(/\/clonernews\/clonernews\/index\.html#\/$/);
+  await expect(page).toHaveURL(/\/clonernews\/index\.html#\/feed\/top$/);
 
   const storyLink = page
     .locator(`[data-testid="feed-card-${FIXTURE_IDS.storyPrimary}"] [data-testid="post-link"]`)
@@ -114,14 +114,32 @@ test('LANDING-R-02 refresh keeps the active app hash route instead of returning 
 
   await expect(
     page,
-  ).toHaveURL(new RegExp(`/clonernews/clonernews/index\\.html#/item/${FIXTURE_IDS.storyPrimary}$`));
+  ).toHaveURL(new RegExp(`/clonernews/index\\.html#/item/${FIXTURE_IDS.storyPrimary}$`));
   await expect(page.getByTestId('post-detail-view')).toBeVisible();
 
   await page.reload();
 
   await expect(
     page,
-  ).toHaveURL(new RegExp(`/clonernews/clonernews/index\\.html#/item/${FIXTURE_IDS.storyPrimary}$`));
+  ).toHaveURL(new RegExp(`/clonernews/index\\.html#/item/${FIXTURE_IDS.storyPrimary}$`));
   await expect(page.getByTestId('post-detail-view')).toBeVisible();
   await expect(page.getByTestId('welcome-root')).toHaveCount(0);
+});
+
+test('LANDING-R-03 feed tab selection persists in URL and survives refresh', async ({ page }) => {
+  await page.goto('/');
+
+  const openAppButton = page.getByTestId('welcome-open-app');
+  await openAppButton.click();
+
+  const newTab = page.getByTestId('feed-tab-new');
+  await expect(newTab).toBeVisible();
+  await newTab.click();
+
+  await expect(page).toHaveURL(/\/clonernews\/index\.html#\/feed\/new$/);
+
+  await page.reload();
+
+  await expect(page).toHaveURL(/\/clonernews\/index\.html#\/feed\/new$/);
+  await expect(page.locator('[data-testid="feed-tab-new"][aria-pressed="true"]').first()).toBeVisible();
 });

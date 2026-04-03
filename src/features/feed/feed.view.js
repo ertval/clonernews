@@ -27,8 +27,10 @@ const FEED_TYPES = Object.freeze([
   { id: 'top', label: 'Top' },
   { id: 'new', label: 'New' },
   { id: 'job', label: 'Jobs' },
+  { id: 'poll', label: 'Polls' },
   { id: 'ask', label: 'Ask HN' },
   { id: 'show', label: 'Show HN' },
+  { id: 'updated', label: 'Updated' },
 ]);
 
 const FEED_TYPE_LABELS = Object.freeze(
@@ -39,8 +41,10 @@ const TAB_TEST_IDS_BY_FEED_TYPE = Object.freeze({
   top: 'feed-tab-top',
   new: 'feed-tab-new',
   job: 'feed-tab-jobs',
+  poll: 'feed-tab-polls',
   ask: 'feed-tab-ask',
   show: 'feed-tab-show',
+  updated: 'feed-tab-updated',
 });
 
 const FEED_CARD_STAGGER_STEP_MS = 42;
@@ -226,7 +230,18 @@ const createStoryCard = (item) => {
     attributes: { 'data-testid': 'card-comments' },
   });
 
-  appendChildren(metadata, [scoreEl, authorEl, timeEl, commentsEl]);
+  const isRecentlyUpdated = item.isRecentlyUpdated === true;
+  const updatedIcon = createElement('span', {
+    className: `feed-card__updated-icon${isRecentlyUpdated ? ' is-visible' : ''}`,
+    text: '↻',
+    attributes: {
+      'aria-hidden': String(!isRecentlyUpdated),
+      'data-testid': 'feed-item-updated-icon',
+      title: 'Recently updated',
+    },
+  });
+
+  appendChildren(metadata, [scoreEl, authorEl, timeEl, commentsEl, updatedIcon]);
 
   if (sourceLink) {
     appendChildren(feedItem, [titleEl, sourceLink, metadata]);

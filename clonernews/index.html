@@ -18,7 +18,7 @@
     <div id="app">
       <!-- The sticky header provides site branding and navigation across routes. -->
       <header class="app-header" role="banner">
-        <a href="#/" class="app-header__brand" data-testid="app-header-brand">
+        <a href="/" class="app-header__brand" data-testid="app-header-brand">
           🗞️ clonernews
         </a>
         <nav
@@ -53,6 +53,14 @@
           <button
             type="button"
             class="feed__tab-button app-header__feed-tab"
+            data-testid="feed-tab-polls"
+            data-feed-type="poll"
+          >
+            Polls
+          </button>
+          <button
+            type="button"
+            class="feed__tab-button app-header__feed-tab"
             data-testid="feed-tab-ask"
             data-feed-type="ask"
           >
@@ -65,6 +73,14 @@
             data-feed-type="show"
           >
             Show HN
+          </button>
+          <button
+            type="button"
+            class="feed__tab-button app-header__feed-tab"
+            data-testid="feed-tab-updated"
+            data-feed-type="updated"
+          >
+            Updated
           </button>
         </nav>
       </header>

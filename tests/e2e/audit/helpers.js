@@ -21,7 +21,17 @@ export const FEED_TAB_SELECTORS = Object.freeze({
   ]),
   ask: Object.freeze(['[data-testid="feed-tab-ask"]', '[data-testid="tab-ask"]']),
   show: Object.freeze(['[data-testid="feed-tab-show"]', '[data-testid="tab-show"]']),
+  updated: Object.freeze([
+    '[data-testid="feed-tab-updated"]',
+    '[data-testid="feed-tab-updates"]',
+    '[data-testid="tab-updated"]',
+  ]),
 });
+
+export const FEED_UPDATED_ICON_SELECTORS = Object.freeze([
+  '[data-testid="feed-item-updated-icon"]',
+  '[data-testid="post-updated-icon"]',
+]);
 
 export const POST_LINK_SELECTORS = Object.freeze({
   stories: Object.freeze([

@@ -1,5 +1,6 @@
 // Hash routing keeps the app compatible with static hosting and avoids server-side rewrite requirements.
 const ROUTE_EVENT = 'routechange';
+const FEED_TYPES = new Set(['top', 'new', 'job', 'poll', 'ask', 'show', 'updated']);
 
 // Normalize loose hash inputs into a consistent path form for the rest of the router.
 const normalizeHash = (value) => {
@@ -19,6 +20,24 @@ const parseRoute = (hash) => {
       name: 'feed',
       path: '/',
       params: {},
+    };
+  }
+
+  if (path === '/feed') {
+    return {
+      name: 'feed',
+      path: '/feed/top',
+      params: { type: 'top' },
+    };
+  }
+
+  const feedMatch = path.match(/^\/feed\/(top|new|job|poll|ask|show|updated)$/);
+
+  if (feedMatch && FEED_TYPES.has(feedMatch[1])) {
+    return {
+      name: 'feed',
+      path: `/feed/${feedMatch[1]}`,
+      params: { type: feedMatch[1] },
     };
   }
 

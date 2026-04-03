@@ -28,6 +28,6 @@ describe('root landing page contract', () => {
     // The CTA target must include the SPA hash route so both dev and preview land on feed consistently.
     const landingHtml = readRootLandingHtml();
 
-    expect(landingHtml).toMatch(/href="\/clonernews\/clonernews\/index\.html#\/"/);
+    expect(landingHtml).toMatch(/href="\/clonernews\/index\.html#\/feed\/top"/);
   });
 });

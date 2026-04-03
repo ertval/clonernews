@@ -170,9 +170,8 @@ describe('list-items use case', () => {
     [
       'invalid feed type',
       { type: 'archive', page: 1 },
-      'Invalid feed type. Expected one of: top, new, ask, show, job.',
+      'Invalid feed type. Expected one of: top, new, ask, show, job, poll, updated.',
     ],
-    ['unsupported poll feed type', { type: 'poll', page: 1 }, 'Invalid feed type. Expected one of: top, new, ask, show, job.'],
     ['invalid page', { type: 'top', page: 0 }, 'Invalid page. Page must be a positive integer.'],
     [
       'invalid limit',
@@ -232,6 +231,44 @@ describe('list-items use case', () => {
     expect(result.data.items.some((item) => item.type === 'poll')).toBe(true);
   });
 
+  // Poll tab should be derived from legitimate API data (updates and supported feeds), not a fake endpoint.
+  it('supports poll feed type by discovering poll items from updates stream', async () => {
+    const updatesIds = [501, 502, 503, 504];
+    const itemsById = new Map([
+      [501, createStoryItem({ id: 501, time: 100 })],
+      [502, createPollItem({ id: 502, time: 400 })],
+      [503, createPollItem({ id: 503, time: 300 })],
+      [504, createStoryItem({ id: 504, time: 200 })],
+    ]);
+
+    const api = {
+      getFeedIds: vi.fn(async () => ok([])),
+      getUpdates: vi.fn(async () => ok(updatesIds)),
+      getItem: vi.fn(async (id) => ok(itemsById.get(id) ?? null)),
+    };
+
+    const result = await runListItems({ api, type: 'poll', page: 1, limit: 5 });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.data.items.map((item) => item.type)).toEqual(['poll', 'poll']);
+    expect(result.data.items.map((item) => item.id)).toEqual([502, 503]);
+  });
+
+  // Updated tab should preserve updates endpoint order so refreshed items surface first.
+  it('supports updated feed type ordered by updates endpoint sequence', async () => {
+    const updatesIds = [701, 702, 703];
+    const api = {
+      getFeedIds: vi.fn(async () => ok([])),
+      getUpdates: vi.fn(async () => ok(updatesIds)),
+      getItem: vi.fn(async (id) => ok(createStoryItem({ id, time: id }))),
+    };
+
+    const result = await runListItems({ api, type: 'updated', page: 1, limit: 3 });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.data.items.map((item) => item.id)).toEqual([701, 702, 703]);
+  });
+
   // Sorting happens at the end, so the original feed order should never leak into the response.
   it('always orders output newest-to-oldest by item.time', async () => {
     const feedIds = [101, 102, 103, 104];
@@ -252,6 +289,48 @@ describe('list-items use case', () => {
     expect(result).toEqual(expect.objectContaining({ ok: true }));
     expect(result.data.items.map((item) => item.id)).toEqual([102, 104, 103, 101]);
     expect(result.data.items.map((item) => item.time)).toEqual([80, 60, 40, 20]);
+  });
+
+  // New tab ordering is chronological so older items appear first.
+  it('orders new feed from oldest-to-newest by item.time', async () => {
+    const feedIds = [801, 802, 803];
+    const itemsById = new Map([
+      [801, createStoryItem({ id: 801, time: 30 })],
+      [802, createStoryItem({ id: 802, time: 10 })],
+      [803, createStoryItem({ id: 803, time: 20 })],
+    ]);
+
+    const api = {
+      getFeedIds: vi.fn(async () => ok(feedIds)),
+      getUpdates: vi.fn(async () => ok([])),
+      getItem: vi.fn(async (id) => ok(itemsById.get(id))),
+    };
+
+    const result = await runListItems({ api, type: 'new', page: 1, limit: 3 });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.data.items.map((item) => item.time)).toEqual([10, 20, 30]);
+  });
+
+  // Top tab should rank by score first, then tie-break by recency.
+  it('orders top feed primarily by descending score', async () => {
+    const feedIds = [901, 902, 903];
+    const itemsById = new Map([
+      [901, { ...createStoryItem({ id: 901, time: 300 }), score: 1 }],
+      [902, { ...createStoryItem({ id: 902, time: 100 }), score: 100 }],
+      [903, { ...createStoryItem({ id: 903, time: 200 }), score: 50 }],
+    ]);
+
+    const api = {
+      getFeedIds: vi.fn(async () => ok(feedIds)),
+      getUpdates: vi.fn(async () => ok([])),
+      getItem: vi.fn(async (id) => ok(itemsById.get(id))),
+    };
+
+    const result = await runListItems({ api, type: 'top', page: 1, limit: 3 });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.data.items.map((item) => item.id)).toEqual([902, 903, 901]);
   });
 
   // Equal timestamps still need a deterministic fallback so repeated runs stay reproducible.

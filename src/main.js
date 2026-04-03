@@ -33,7 +33,7 @@ import { createHashRouter } from './shared/router.js';
 // The app title resets on route changes so both feed and detail screens share one stable baseline.
 const APP_TITLE = 'clonernews';
 const FEED_TAB_SELECTOR = '[data-feed-type]';
-const FEED_TYPES = new Set(['top', 'new', 'job', 'ask', 'show']);
+const FEED_TYPES = new Set(['top', 'new', 'job', 'poll', 'ask', 'show', 'updated']);
 
 // The feed controller keeps Track B isolated while still letting the shell supply concrete contracts.
 const createDefaultFeedController = () =>
@@ -96,7 +96,6 @@ export const createApp = ({
   let unsubscribeRoute = null;
   let cleanupHeaderTabs = () => {};
   let activeRouteToken = 0;
-  let activeFeedView = null;
   let pendingFeedType = null;
 
   // Route teardown stays centralized so feed, detail, and banner cleanup always happen together.
@@ -104,7 +103,6 @@ export const createApp = ({
     currentView?.destroy?.();
     currentView?.unmount?.();
     currentView = null;
-    activeFeedView = null;
     replaceElementChildren(featureContainer);
   };
 
@@ -124,13 +122,7 @@ export const createApp = ({
         }
 
         pendingFeedType = feedType;
-
-        if (activeFeedView !== null) {
-          void activeFeedView.selectTab?.(feedType);
-          return;
-        }
-
-        router.navigate('/');
+        router.navigate(`/feed/${feedType}`);
       };
 
       button.addEventListener('click', handleClick);
@@ -148,7 +140,7 @@ export const createApp = ({
   };
 
   // Feed rendering composes the banner above the feed content without forcing either feature to know about the other.
-  const renderFeedRoute = () => {
+  const renderFeedRoute = (initialFeedType = 'top') => {
     activeRouteToken += 1;
     clearCurrentRoute();
     setDocumentTitle(APP_TITLE);
@@ -182,8 +174,6 @@ export const createApp = ({
       controller: feedController,
     });
 
-    activeFeedView = feedView;
-
     let bannerController = null;
 
     // The banner button simply reuses the controller refresh contract so the view stays decoupled from shell logic.
@@ -215,7 +205,8 @@ export const createApp = ({
     bannerController.mount();
     feedView.mount();
 
-    const nextFeedType = pendingFeedType;
+    const routeFeedType = FEED_TYPES.has(initialFeedType) ? initialFeedType : 'top';
+    const nextFeedType = pendingFeedType ?? routeFeedType;
     pendingFeedType = null;
 
     if (nextFeedType !== null && nextFeedType !== 'top') {
@@ -262,7 +253,7 @@ export const createApp = ({
       return;
     }
 
-    renderFeedRoute();
+    renderFeedRoute(route?.params?.type ?? 'top');
   };
 
   return {

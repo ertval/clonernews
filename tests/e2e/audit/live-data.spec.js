@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   createRequestTracker,
+  FEED_UPDATED_ICON_SELECTORS,
   intervalSeriesMs,
   LIVE_BANNER_SELECTORS,
   waitForAnySelector,
@@ -68,6 +69,13 @@ test('AUDIT-G-04 UI notifies the user when post data updates', async ({ page }) 
   );
 
   await expect(liveBanner).toBeVisible();
+
+  const updatedIcon = await waitForAnySelector(page, FEED_UPDATED_ICON_SELECTORS, {
+    timeoutMs: 6_000,
+  });
+
+  test.skip(!updatedIcon, 'AUDIT-G-04 dependency guard: updated post indicator icon is not rendered yet.');
+  await expect(updatedIcon).toBeVisible();
 });
 
 test('AUDIT-G-05 live-data polling is throttled to at least every 5 seconds', async ({ page }) => {

@@ -509,7 +509,7 @@ graph TD
 | AUDIT-F-03 | Poll post opens without errors? | TC-6 | TA-7 | `polls.spec.js` |
 | AUDIT-F-04 | Load more without error/spam? | TB-3 | TA-7 | `load-more.spec.js` |
 | AUDIT-F-05 | Comments in correct order? | TC-4 | TA-7 | `comments.spec.js` |
-| AUDIT-G-01 | UI has stories/jobs feeds, with poll posts discoverable? | TB-2, TC-3, TC-6 | TA-7 | `stories.spec.js, polls.spec.js` |
+| AUDIT-G-01 | UI has at least stories, jobs and polls? | TB-2, TC-3, TC-6 | TA-7 | `stories.spec.js, polls.spec.js` |
 | AUDIT-G-02 | Posts ordered newest to oldest? | TB-2 | TA-7 | `stories.spec.js` |
 | AUDIT-G-03 | Comments have correct parent? | TC-4 | TA-7 | `comments.spec.js` |
 | AUDIT-G-04 | UI notifies user of updates? | TC-5 | TA-7 | `live-data.spec.js` |

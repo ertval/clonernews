@@ -23,6 +23,12 @@ describe('router', () => {
       path: '/item/42',
       params: { id: 42 },
     });
+
+    expect(router.parseRoute('#/feed/new')).toEqual({
+      name: 'feed',
+      path: '/feed/new',
+      params: { type: 'new' },
+    });
   });
 
   it('emits routechange when navigating', () => {

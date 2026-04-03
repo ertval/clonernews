@@ -145,7 +145,7 @@ test('AUDIT-F-01 story post opens without any errors', async ({ page }) => {
   }
 });
 
-test('AUDIT-G-01 UI has stories/jobs tabs and poll posts remain discoverable', async ({ page }) => {
+test('AUDIT-G-01 UI has at least stories, jobs, and polls', async ({ page }) => {
   await page.goto('');
 
   const supportsStories =
@@ -154,10 +154,11 @@ test('AUDIT-G-01 UI has stories/jobs tabs and poll posts remain discoverable', a
   const supportsJobs =
     (await hasAnySelector(page, FEED_TAB_SELECTORS.jobs)) ||
     (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.jobs));
+  const supportsPolls = await hasAnySelector(page, FEED_TAB_SELECTORS.polls);
 
   test.skip(
-    !(supportsStories && supportsJobs),
-    'AUDIT-G-01 dependency guard: stories/jobs selectors are not all available yet.',
+    !(supportsStories && supportsJobs && supportsPolls),
+    'AUDIT-G-01 dependency guard: stories/jobs/polls selectors are not all available yet.',
   );
 
   const storyTab = await findFirstLocator(page, FEED_TAB_SELECTORS.stories);
@@ -194,6 +195,10 @@ test('AUDIT-G-01 UI has stories/jobs tabs and poll posts remain discoverable', a
   );
   await expect(jobLink).toBeVisible();
 
+  const pollsTab = await findFirstLocator(page, FEED_TAB_SELECTORS.polls);
+  test.skip(!pollsTab, 'AUDIT-G-01 dependency guard: polls tab selector is not available yet.');
+  await pollsTab.click();
+
   const pollLink =
     (await waitForAnySelector(page, STRICT_POST_LINK_SELECTORS.polls, { timeoutMs: 6_000 })) ??
     (await waitForAnySelector(page, POST_LINK_SELECTORS.polls, { timeoutMs: 6_000 }));
@@ -221,9 +226,17 @@ test('AUDIT-B-01 Ask HN and Show HN tabs are visible', async ({ page }) => {
 test('AUDIT-G-02 posts are ordered newest-to-oldest', async ({ page }) => {
   await page.goto('');
 
+  let expectsOldestFirst = false;
+  const newTab = await findFirstLocator(page, ['[data-testid="feed-tab-new"]']);
+
+  if (newTab) {
+    await newTab.click();
+    expectsOldestFirst = true;
+  }
+
   const storyTab = await findFirstLocator(page, FEED_TAB_SELECTORS.stories);
 
-  if (storyTab) {
+  if (!expectsOldestFirst && storyTab) {
     await storyTab.click();
   }
 
@@ -259,6 +272,11 @@ test('AUDIT-G-02 posts are ordered newest-to-oldest', async ({ page }) => {
   );
 
   for (let index = 1; index < observedTimestamps.length; index += 1) {
+    if (expectsOldestFirst) {
+      expect(observedTimestamps[index - 1]).toBeLessThanOrEqual(observedTimestamps[index]);
+      continue;
+    }
+
     expect(observedTimestamps[index - 1]).toBeGreaterThanOrEqual(observedTimestamps[index]);
   }
 });

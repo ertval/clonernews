@@ -14,6 +14,12 @@ const feedRoute = {
   params: {},
 };
 
+const newFeedRoute = {
+  name: 'feed',
+  path: '/feed/new',
+  params: { type: 'new' },
+};
+
 const itemRoute = {
   name: 'item',
   path: '/item/42',
@@ -243,6 +249,31 @@ describe('main app route wiring', () => {
     expect(liveBannerHarness.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('hydrates feed route type from URL so refresh keeps the selected tab', async () => {
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter(newFeedRoute);
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    expect(feedHarness.mount).toHaveBeenCalledTimes(1);
+    expect(feedHarness.selectTab).toHaveBeenCalledWith('new');
+
+    app.stop();
+  });
+
   it('switches from detail to feed by unmounting the detail view and mounting the feed shell', async () => {
     // Routing from item to feed should clean up the detail view before the banner and feed are mounted.
     const featureContainer = createTestContainer();
@@ -319,8 +350,10 @@ describe('main app route wiring', () => {
           <button type="button" data-feed-type="top" data-testid="feed-tab-top">Top</button>
           <button type="button" data-feed-type="new" data-testid="feed-tab-new">New</button>
           <button type="button" data-feed-type="job" data-testid="feed-tab-jobs">Jobs</button>
+          <button type="button" data-feed-type="poll" data-testid="feed-tab-polls">Polls</button>
           <button type="button" data-feed-type="ask" data-testid="feed-tab-ask">Ask HN</button>
           <button type="button" data-feed-type="show" data-testid="feed-tab-show">Show HN</button>
+          <button type="button" data-feed-type="updated" data-testid="feed-tab-updated">Updated</button>
         </header>
         <div class="app-feature"></div>
       </div>
@@ -367,9 +400,9 @@ describe('main app route wiring', () => {
     const newTab = document.querySelector('[data-testid="feed-tab-new"]');
     newTab?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(router.navigate).toHaveBeenCalledWith('/');
+    expect(router.navigate).toHaveBeenCalledWith('/feed/new');
 
-    router.emit(feedRoute);
+    router.emit(newFeedRoute);
     await flushMicrotasks();
 
     expect(feedHarness.mount).toHaveBeenCalledTimes(1);

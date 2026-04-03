@@ -5,8 +5,8 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // The project is served from /clonernews/ in both preview and production.
-  base: '/clonernews/',
+  // Root base keeps / as landing and /clonernews/index.html as the SPA entry without double path segments.
+  base: '/',
   // Multi-page inputs keep a lightweight status landing at / and the SPA shell at /clonernews/.
   build: {
     rollupOptions: {

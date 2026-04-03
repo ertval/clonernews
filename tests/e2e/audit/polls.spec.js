@@ -81,7 +81,7 @@ test('AUDIT-F-03 poll post opens from supported feed routes without any errors',
 
     const openResult = await openPostFromFeed({
       page,
-      feedTabSelectors: FEED_TAB_SELECTORS.stories,
+      feedTabSelectors: FEED_TAB_SELECTORS.polls,
       postLinkSelectors: POST_LINK_SELECTORS.polls,
     });
 
