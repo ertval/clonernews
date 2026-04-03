@@ -1,57 +1,107 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <!-- Static shell metadata stays simple so Vite can hydrate the SPA without runtime head management. -->
+    <!-- Root landing page mirrors app visual language and introduces the project before entering the SPA. -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="clonernews is a polished Hacker News client built with vanilla JavaScript, Vite, and accessible UI patterns."
+      content="Welcome page for clonernews with project overview, implementation highlights, and a link to open the app."
     />
     <meta name="theme-color" content="#0b1020" />
-    <title>clonernews</title>
-    <!-- Global stylesheet with design system tokens, reset, and animations. -->
+    <title>clonernews - Welcome</title>
+    <!-- Shared app stylesheet keeps the welcome page visually consistent with the runtime shell. -->
     <link rel="stylesheet" href="/src/app.css" />
+    <style>
+      .welcome-panel {
+        max-width: 42rem;
+        margin: 0;
+        padding: 1rem 1.1rem;
+        border: 1px solid var(--color-border);
+        border-radius: 1rem;
+        background: color-mix(in oklab, var(--color-surface), transparent 18%);
+        box-shadow: var(--shadow-soft);
+      }
+
+      .welcome-list {
+        margin: 0.8rem 0 0;
+        padding-left: 1.2rem;
+        color: var(--color-text-muted);
+      }
+
+      .welcome-list li {
+        margin: 0.42rem 0;
+      }
+
+      .welcome-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+
+      .welcome-open-app {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.75rem 1.15rem;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        font-weight: 700;
+        text-decoration: none;
+        color: #0a1020;
+        background: linear-gradient(135deg, #f59e0b, #fcd34d);
+        box-shadow: 0 8px 28px rgba(245, 158, 11, 0.28);
+        transition: transform 180ms ease, filter 180ms ease;
+      }
+
+      .welcome-open-app:hover {
+        filter: brightness(1.04);
+        transform: translateY(-1px);
+      }
+    </style>
   </head>
   <body>
-    <!-- The app shell wraps header, nav, and routed feature content. -->
     <div id="app">
-      <!-- The sticky header provides site branding and navigation across routes. -->
       <header class="app-header" role="banner">
-        <a href="#/" class="app-header__brand" data-testid="app-header-brand">
-          🗞️ clonernews
-        </a>
-        <nav class="app-header__nav" aria-label="Main navigation">
-          <a href="#/" class="app-header__nav-link" data-testid="nav-feed">Feed</a>
-        </nav>
+        <a href="/" class="app-header__brand" data-testid="app-header-brand">🗞️ clonernews</a>
       </header>
-      <!-- The main content area hosts routed feature views. -->
       <main class="app-main" role="main">
-        <!-- The feature container is replaced by router; boot screen is the initial state. -->
         <div class="app-feature">
-          <div class="boot-screen" aria-labelledby="boot-title">
-            <p class="eyebrow">Phase 1 - Core Contracts & Entities</p>
-            <h1 id="boot-title" class="display-title">clonernews</h1>
+          <section class="boot-screen" aria-labelledby="welcome-title">
+            <p class="eyebrow">Welcome · Intro Experience</p>
+            <h1 id="welcome-title" class="display-title">clonernews</h1>
             <p class="lede">
-              A clean, fast Hacker News client built with vanilla JavaScript, thoughtful
-              architecture, and a typography-first visual system.
+              A clean, fast Hacker News client built with vanilla JavaScript, feature-first
+              architecture, and an accessible, typography-driven UI.
             </p>
-            <div class="pill-row" aria-label="Project highlights">
-              <span class="pill">⚡ Vite</span>
-              <span class="pill">🧭 Hash routing</span>
-              <span class="pill">🧪 Vitest</span>
-              <span class="pill">🎨 Biome + CSS tokens</span>
+            <div class="pill-row" aria-label="Implementation highlights">
+              <span class="pill">⚡ Vite + ESM</span>
+              <span class="pill">🧭 Hash Router</span>
+              <span class="pill">🧱 Core / Infra / Features layering</span>
+              <span class="pill">🧪 Vitest + Playwright audit suite</span>
+              <span class="pill">🔒 DOMPurify for API HTML safety</span>
             </div>
-            <p class="supporting-copy">
-              Phase 1 foundation is complete: T0-1, T0-2, and T0-3 delivered the scaffold,
-              core contracts, router, signals, and time formatting, with TA-1, TA-2, and
-              TC-1 adding the HN API adapter, paginated list use-case, and in-memory cache.
-            </p>
-          </div>
+            <div class="welcome-panel" aria-label="Current phase and roadmap summary">
+              <p class="supporting-copy">
+                Current phase: feature completion and release hardening. Most core flows are in
+                place (feed, post detail, comments, live updates). Remaining focus areas are poll
+                experience completion, app-shell final sign-off, bonus audit coverage, performance
+                and accessibility QA, and deployment hardening.
+              </p>
+              <ul class="welcome-list">
+                <li>Finish poll-specific view and interaction polish.</li>
+                <li>Close final app-shell responsive and routing checks.</li>
+                <li>Complete bonus and non-functional audit gates.</li>
+                <li>Finalize deployment pipeline and release checklist.</li>
+              </ul>
+            </div>
+            <div class="welcome-actions">
+              <a class="welcome-open-app" href="/clonernews/">Open app</a>
+            </div>
+          </section>
         </div>
+      </div>
       </main>
     </div>
-    <!-- The SPA entry remains a module so feature code can be loaded with native ESM semantics. -->
-    <script type="module" src="/src/main.js"></script>
   </body>
 </html>
