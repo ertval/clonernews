@@ -126,6 +126,7 @@ clonernews/
 ### Track B — Shared Utilities, Design System, Feed & App Shell
 **Owner:** Dev 2
 **Scope:** `src/shared/`, `src/styles/`, `src/features/feed/`, `index.html`, `public/`, `src/app.css`, `src/main.js`.
+**Ownership note:** Track B may edit `tests/unit/features/feed/` for feed-specific behavior and `data-testid` contract updates, with Track A review required before merge.
 **Character:** The UI foundation — reactive signals, safe DOM helpers, router, time formatter, design tokens, the feed list with tab navigation and infinite scroll, and the overall responsive app shell wiring.
 **Estimated effort:** ~28–32h
 
@@ -151,10 +152,10 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 - `vite.config.js` sets `base: '/clonernews/'` (match repo name exactly).
 - Scaffold all empty feature dirs with `.gitkeep` so Tracks B and C can start immediately.
 **Acceptance:**
-- `npm run dev` → blank page at `localhost:5173`
+- `npm run dev` → renders the scaffold boot screen at `localhost:5173`
 - `npm run build` → produces `dist/`
 - `npm run check` → Biome passes
-- `npm run test` → Vitest exits 0 (no tests yet)
+- `npm run test` → Vitest exits 0
 
 #### T0-2: Core Contracts & Entities
 **Assignee:** Dev 1 (Track A)

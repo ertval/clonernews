@@ -1,0 +1,505 @@
+/*
+ * Purpose: Render feed UI with tab navigation, story cards, skeleton loaders, and infinite scroll.
+ * Public API: createFeedView({ container, controller }) mounts and manages DOM updates.
+ * Implementation notes: IntersectionObserver tracks sentinel element for page loads; uses DocumentFragment
+ * for batch DOM insertions; observer cleanup prevents memory leaks; loading flag prevents duplicate requests.
+ */
+
+import './feed.css';
+import { appendChildren, clearElement, createElement } from '../../shared/dom-helpers.js';
+import { formatRelativeTime } from '../../shared/time-format.js';
+
+/**
+ * @typedef {Object} FeedViewDependencies
+ * @property {HTMLElement} container
+ * @property {Object} controller
+ */
+
+/**
+ * @typedef {Object} FeedView
+ * @property {() => void} mount
+ * @property {() => void} unmount
+ * @property {(tabType: string) => Promise<void>} selectTab
+ */
+
+const FEED_TYPES = Object.freeze([
+  { id: 'top', label: 'Top' },
+  { id: 'new', label: 'New' },
+  { id: 'job', label: 'Jobs' },
+  { id: 'poll', label: 'Polls' },
+  { id: 'ask', label: 'Ask HN' },
+  { id: 'show', label: 'Show HN' },
+]);
+
+const TAB_TEST_IDS_BY_FEED_TYPE = Object.freeze({
+  top: 'feed-tab-top',
+  new: 'feed-tab-new',
+  job: 'feed-tab-jobs',
+  poll: 'feed-tab-polls',
+  ask: 'feed-tab-ask',
+  show: 'feed-tab-show',
+});
+
+// Protocol whitelist for safe external links.
+const SAFE_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:']);
+
+/**
+ * Normalize an external href and reject non-http(s) protocols.
+ * @param {unknown} rawUrl
+ * @returns {string | null}
+ */
+const toSafeExternalHref = (rawUrl) => {
+  if (typeof rawUrl !== 'string') {
+    return null;
+  }
+
+  try {
+    const parsedUrl = new URL(rawUrl);
+    return SAFE_EXTERNAL_PROTOCOLS.has(parsedUrl.protocol) ? parsedUrl.href : null;
+  } catch {
+    return null;
+  }
+};
+
+const toFeedItemType = (rawType) =>
+  typeof rawType === 'string' && rawType.length > 0 ? rawType : 'story';
+
+const toDetailHref = (itemId) => `#/item/${itemId}`;
+
+const toTabTestId = (feedTypeId) => TAB_TEST_IDS_BY_FEED_TYPE[feedTypeId] ?? `tab-${feedTypeId}`;
+
+/**
+ * Create a skeleton card placeholder for loading state.
+ * @returns {HTMLElement}
+ */
+const createSkeletonCard = () => {
+  return createElement('div', {
+    className: 'feed-card feed-card--skeleton',
+    attributes: { 'data-testid': 'skeleton-card' },
+  });
+};
+
+/**
+ * Create a story/job card from an HN item.
+ * @param {Object} item - HN item with id, title, score, by, time, descendants
+ * @returns {HTMLElement}
+ */
+const createStoryCard = (item) => {
+  const timeAgo = formatRelativeTime(item.time);
+  const commentCount = item.descendants ?? 0;
+  const score = item.score ?? 0;
+  const author = item.by ?? 'Anonymous';
+  const feedItemType = toFeedItemType(item.type);
+  const safeExternalHref = toSafeExternalHref(item.url);
+
+  // Build the card structure with safe DOM methods.
+  const card = createElement('article', {
+    className: 'feed-card',
+    attributes: {
+      'data-testid': `feed-card-${item.id}`,
+      'data-item-id': String(item.id),
+    },
+  });
+
+  const feedItem = createElement('div', {
+    className: 'feed-card__content',
+    attributes: {
+      'data-testid': 'feed-item',
+      'data-item-id': String(item.id),
+      'data-item-type': feedItemType,
+      'data-time': Number.isInteger(item.time) ? String(item.time) : '',
+    },
+  });
+
+  // The detail link is the primary CTA for audit flows and app routing.
+  const detailLink = createElement('a', {
+    text: item.title,
+    attributes: {
+      href: toDetailHref(item.id),
+      'data-testid': 'post-link',
+      'data-item-type': feedItemType,
+    },
+  });
+
+  const titleEl = createElement('h3', {
+    className: 'feed-card__title',
+    children: [detailLink],
+  });
+
+  let sourceLink = null;
+
+  if (safeExternalHref) {
+    sourceLink = createElement('a', {
+      className: 'feed-card__source-link',
+      text: 'source',
+      attributes: {
+        href: safeExternalHref,
+        rel: 'noopener noreferrer',
+        target: '_blank',
+        'data-testid': 'card-title-link',
+      },
+    });
+  }
+
+  // Metadata row: score, author, time, comment count.
+  const metadata = createElement('div', {
+    className: 'feed-card__meta',
+  });
+
+  const scoreEl = createElement('span', {
+    className: 'feed-card__score',
+    text: `${score} points`,
+    attributes: { 'data-testid': 'card-score' },
+  });
+
+  const authorEl = createElement('span', {
+    className: 'feed-card__author',
+    text: `by ${author}`,
+    attributes: { 'data-testid': 'card-author' },
+  });
+
+  const timeEl = createElement('time', {
+    className: 'feed-card__time',
+    text: timeAgo,
+    attributes: {
+      'data-testid': 'post-time',
+      'data-time': Number.isInteger(item.time) ? String(item.time) : '',
+    },
+  });
+
+  const commentsEl = createElement('span', {
+    className: 'feed-card__comments',
+    text: `${commentCount} comment${commentCount !== 1 ? 's' : ''}`,
+    attributes: { 'data-testid': 'card-comments' },
+  });
+
+  appendChildren(metadata, [scoreEl, authorEl, timeEl, commentsEl]);
+
+  if (sourceLink) {
+    appendChildren(feedItem, [titleEl, sourceLink, metadata]);
+  } else {
+    appendChildren(feedItem, [titleEl, metadata]);
+  }
+
+  appendChildren(card, [feedItem]);
+
+  return card;
+};
+
+/**
+ * Create the fallback tab navigation bar when shell-level tabs are unavailable.
+ * @returns {{ nav: HTMLElement, tabButtons: Array<{ feedTypeId: string, button: HTMLButtonElement }> }}
+ */
+const createTabNavigation = () => {
+  const nav = createElement('nav', {
+    className: 'feed__tabs',
+    attributes: { 'data-testid': 'feed-tabs' },
+  });
+
+  const tabButtons = FEED_TYPES.map((feedType) => {
+    const button = createElement('button', {
+      className: 'feed__tab-button',
+      text: feedType.label,
+      attributes: {
+        'data-testid': toTabTestId(feedType.id),
+        'data-feed-type': feedType.id,
+        type: 'button',
+      },
+    });
+
+    return {
+      feedTypeId: feedType.id,
+      button,
+    };
+  });
+
+  appendChildren(
+    nav,
+    tabButtons.map((entry) => entry.button),
+  );
+
+  return {
+    nav,
+    tabButtons,
+  };
+};
+
+/**
+ * Create the items list container.
+ * @returns {HTMLElement}
+ */
+const createItemsList = () => {
+  return createElement('div', {
+    className: 'feed__list',
+    attributes: { 'data-testid': 'feed-list' },
+  });
+};
+
+/**
+ * Create hidden sentinel element for IntersectionObserver.
+ * @returns {HTMLElement}
+ */
+const createSentinel = () => {
+  return createElement('div', {
+    className: 'feed__sentinel',
+    attributes: {
+      'data-testid': 'feed-sentinel',
+      'aria-hidden': 'true',
+    },
+  });
+};
+
+/**
+ * Render loading skeleton cards.
+ * @param {HTMLElement} listContainer
+ * @returns {void}
+ */
+const renderSkeletons = (listContainer) => {
+  clearElement(listContainer);
+  const skeletons = Array.from({ length: 10 }, createSkeletonCard);
+  appendChildren(listContainer, skeletons);
+};
+
+/**
+ * Render story cards from items array.
+ * @param {HTMLElement} listContainer
+ * @param {Array<Object>} items
+ * @returns {void}
+ */
+const renderStoryCards = (listContainer, items) => {
+  clearElement(listContainer);
+  const cards = items.map(createStoryCard);
+  appendChildren(listContainer, cards);
+};
+
+/**
+ * Append story cards to existing list (infinite scroll).
+ * @param {HTMLElement} listContainer
+ * @param {Array<Object>} items
+ * @returns {void}
+ */
+const appendStoryCards = (listContainer, items) => {
+  // Use DocumentFragment for batch insert to avoid reflow thrashing.
+  const fragment = document.createDocumentFragment();
+  const cards = items.map(createStoryCard);
+  appendChildren(fragment, cards);
+  listContainer.append(fragment);
+};
+
+/**
+ * Render error message.
+ * @param {HTMLElement} listContainer
+ * @param {string} errorMessage
+ * @returns {void}
+ */
+const renderError = (listContainer, errorMessage) => {
+  clearElement(listContainer);
+  const errorEl = createElement('div', {
+    className: 'feed__error',
+    attributes: { 'data-testid': 'feed-error' },
+    children: [
+      createElement('p', {
+        text: `Error loading feed: ${errorMessage}`,
+      }),
+      createElement('p', {
+        className: 'feed__error-hint',
+        text: 'Try clicking a tab to retry.',
+      }),
+    ],
+  });
+  listContainer.append(errorEl);
+};
+
+/**
+ * Create the feed view with infinite scroll support.
+ * @param {FeedViewDependencies} dependencies
+ * @returns {FeedView}
+ */
+export const createFeedView = ({ container, controller }) => {
+  if (!container) {
+    throw new Error('Feed view requires a container element.');
+  }
+
+  if (!controller) {
+    throw new Error('Feed view requires a controller.');
+  }
+
+  let listContainer;
+  let sentinel;
+  let intersectionObserver = null;
+  let cleanupTabListeners = () => {};
+  let mountedTabButtons = [];
+
+  /**
+   * Handle state changes from controller (items, loading, error, hasMore).
+   * For initial page: replaces all items. For appended page: adds to list.
+   * @param {Array<Object> | undefined} items
+   * @param {boolean} isLoading
+   * @param {string | undefined} error
+   * @param {boolean} hasMore
+   * @returns {void}
+   */
+  const onStateChange = (items, isLoading, error, hasMore) => {
+    // Loading state: show skeletons for initial load.
+    if (isLoading) {
+      renderSkeletons(listContainer);
+      return;
+    }
+
+    // Error state: show error message (don't clear list if appending).
+    if (error) {
+      renderError(listContainer, error);
+      return;
+    }
+
+    // Items present: render or append them.
+    if (Array.isArray(items)) {
+      // Only previously rendered story cards should trigger append behavior; skeletons and errors should be replaced.
+      const hasRenderedStories = listContainer.querySelector('[data-item-id]') !== null;
+
+      // For initial page, items are already filtered by controller; replace list.
+      if (!hasRenderedStories) {
+        renderStoryCards(listContainer, items);
+      } else {
+        // For appended pages, add to existing list via DocumentFragment.
+        appendStoryCards(listContainer, items);
+      }
+    }
+
+    // Update observer based on hasMore: disconnect if no more pages to load.
+    if (!hasMore && intersectionObserver) {
+      intersectionObserver.disconnect();
+      intersectionObserver = null;
+    }
+  };
+
+  /**
+   * Handle tab click via controller.switchTab.
+   * @param {string} tabType
+   * @returns {Promise<void>}
+   */
+  const handleTabClick = async (tabType) => {
+    await controller.switchTab(tabType, onStateChange);
+
+    for (const tabEntry of mountedTabButtons) {
+      const isActiveTab = tabEntry.feedTypeId === tabType;
+      tabEntry.button.classList.toggle('is-active', isActiveTab);
+      tabEntry.button.setAttribute('aria-pressed', String(isActiveTab));
+    }
+  };
+
+  /**
+   * Attach click handlers to mounted tab buttons and mark the default selection.
+   * @param {Array<{ feedTypeId: string, button: HTMLElement }>} tabButtons
+   * @returns {void}
+   */
+  const bindTabButtons = (tabButtons) => {
+    const listenerCleanups = tabButtons.map((tabEntry) => {
+      const handleClick = () => {
+        void handleTabClick(tabEntry.feedTypeId);
+      };
+
+      tabEntry.button.addEventListener('click', handleClick);
+
+      return () => {
+        tabEntry.button.removeEventListener('click', handleClick);
+      };
+    });
+
+    cleanupTabListeners = () => {
+      for (const cleanup of listenerCleanups) {
+        cleanup();
+      }
+    };
+
+    mountedTabButtons = tabButtons;
+
+    for (const tabEntry of mountedTabButtons) {
+      const isDefaultTab = tabEntry.feedTypeId === 'top';
+      tabEntry.button.classList.toggle('is-active', isDefaultTab);
+      tabEntry.button.setAttribute('aria-pressed', String(isDefaultTab));
+    }
+  };
+
+  /**
+   * Intersection callback: triggered when sentinel becomes visible.
+   * Calls controller.loadMorePage to fetch next page.
+   * @param {IntersectionObserverEntry[]} entries
+   * @returns {void}
+   */
+  const handleSentinelIntersect = (entries) => {
+    for (const entry of entries) {
+      // Trigger load only when sentinel enters viewport.
+      if (entry.isIntersecting) {
+        void controller.loadMorePage(onStateChange);
+      }
+    }
+  };
+
+  /**
+   * Mount the feed view into the container.
+   * @returns {void}
+   */
+  const mount = () => {
+    clearElement(container);
+
+    // Prefer shell-level sticky tabs when available, with in-view fallback for isolated mounts.
+    const shellTabButtons = FEED_TYPES.map((feedType) => ({
+      feedTypeId: feedType.id,
+      button: document.querySelector(`[data-testid="${toTabTestId(feedType.id)}"]`),
+    })).filter((tabEntry) => tabEntry.button !== null);
+
+    const hasCompleteShellTabs = shellTabButtons.length === FEED_TYPES.length;
+
+    listContainer = createItemsList();
+    sentinel = createSentinel();
+
+    if (hasCompleteShellTabs) {
+      appendChildren(container, [listContainer, sentinel]);
+      bindTabButtons(shellTabButtons);
+    } else {
+      const fallbackTabs = createTabNavigation();
+      appendChildren(container, [fallbackTabs.nav, listContainer, sentinel]);
+      bindTabButtons(fallbackTabs.tabButtons);
+    }
+
+    // Create IntersectionObserver to watch sentinel for page loads.
+    intersectionObserver = new IntersectionObserver(handleSentinelIntersect, {
+      root: null, // Viewport
+      rootMargin: '100px', // Load before sentinel fully visible
+      threshold: 0.01,
+    });
+    intersectionObserver.observe(sentinel);
+
+    // Initialize with default feed on first page.
+    controller.mount(onStateChange);
+  };
+
+  /**
+   * Unmount and clean up: disconnect observer, abort pending requests.
+   * @returns {void}
+   */
+  const unmount = () => {
+    cleanupTabListeners();
+    cleanupTabListeners = () => {};
+    mountedTabButtons = [];
+
+    // Disconnect observer to prevent memory leaks.
+    if (intersectionObserver) {
+      intersectionObserver.disconnect();
+      intersectionObserver = null;
+    }
+
+    // Abort any pending requests via controller.
+    controller.unmount();
+    clearElement(container);
+  };
+
+  return {
+    mount,
+    unmount,
+    selectTab: handleTabClick,
+  };
+};
+
+export default createFeedView;

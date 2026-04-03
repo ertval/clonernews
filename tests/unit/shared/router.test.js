@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 
+// Router tests need a browser-like target because hash navigation and events are DOM-driven.
+// Public API under test: createHashRouter parseRoute, subscribe, navigate, start, and stop behavior.
+// Constraints: route assertions stay hash-based and avoid coupling to feature-view rendering details.
 import { describe, expect, it } from 'vitest';
 
 import { createHashRouter } from '../../../src/shared/router.js';
 
 describe('router', () => {
   it('parses the root and item routes', () => {
+    // Parsing is the core contract because the shell depends on route shape, not raw hashes.
     const router = createHashRouter();
 
     expect(router.parseRoute('#/')).toEqual({
@@ -22,6 +26,7 @@ describe('router', () => {
   });
 
   it('emits routechange when navigating', () => {
+    // The event stream verifies that mounted features can react without polling.
     const router = createHashRouter();
     const routes = [];
 

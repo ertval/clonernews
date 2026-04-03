@@ -10,7 +10,7 @@ test('AUDIT-F-02 job post opens without any errors', async ({ page }) => {
   const jsErrorCollector = createJsErrorCollector(page);
 
   try {
-    await page.goto('/');
+    await page.goto('');
 
     const openResult = await openPostFromFeed({
       page,

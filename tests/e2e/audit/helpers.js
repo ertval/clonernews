@@ -19,6 +19,14 @@ export const FEED_TAB_SELECTORS = Object.freeze({
     '[data-testid="feed-tab-poll"]',
     '[data-testid="tab-polls"]',
   ]),
+  ask: Object.freeze([
+    '[data-testid="feed-tab-ask"]',
+    '[data-testid="tab-ask"]',
+  ]),
+  show: Object.freeze([
+    '[data-testid="feed-tab-show"]',
+    '[data-testid="tab-show"]',
+  ]),
 });
 
 export const POST_LINK_SELECTORS = Object.freeze({
@@ -230,9 +238,10 @@ export const waitForAnySelector = async (
   { visible = true, timeoutMs = 8_000, pollIntervalMs = 200 } = {},
 ) => {
   const startedAtMs = performance.now();
+  const selectorList = asSelectorList(selectors);
 
   while (performance.now() - startedAtMs < timeoutMs) {
-    const locator = await findFirstLocator(page, selectors, { visible });
+    const locator = await findFirstLocator(page, selectorList, { visible });
 
     if (locator) {
       return locator;
@@ -262,7 +271,9 @@ export const waitForItemRoute = async (page, timeoutMs = 10_000) => {
 
 export const openPostFromFeed = async ({ page, feedTabSelectors = [], postLinkSelectors }) => {
   if (feedTabSelectors.length > 0) {
-    const feedTab = await findFirstLocator(page, feedTabSelectors);
+    const feedTab = await waitForAnySelector(page, feedTabSelectors, {
+      timeoutMs: 8_000,
+    });
 
     if (!feedTab) {
       return {
@@ -274,7 +285,9 @@ export const openPostFromFeed = async ({ page, feedTabSelectors = [], postLinkSe
     await feedTab.click();
   }
 
-  const postLink = await findFirstLocator(page, postLinkSelectors);
+  const postLink = await waitForAnySelector(page, postLinkSelectors, {
+    timeoutMs: 10_000,
+  });
 
   if (!postLink) {
     return {
