@@ -78,10 +78,10 @@ const createFeedHarness = () => {
   const mount = vi.fn();
   const unmount = vi.fn();
   const selectTab = vi.fn(async () => {});
-  const refreshActiveTab = vi.fn(async (updatedItemIds = []) => ({
+  const applyRefreshMarkers = vi.fn(async (updatedItemIds = []) => ({
     updatedItemIds,
-    previousItemIds: [101, 102],
   }));
+  const clearRefreshMarkers = vi.fn();
 
   const createFeedViewImpl = vi.fn(({ container }) => {
     const element = document.createElement('section');
@@ -107,7 +107,8 @@ const createFeedHarness = () => {
       loadMorePage: vi.fn(),
     },
     mount,
-    refreshActiveTab,
+    applyRefreshMarkers,
+    clearRefreshMarkers,
     selectTab,
     unmount,
   };
@@ -357,7 +358,7 @@ describe('main app route wiring', () => {
     let updatesSubscriber = null;
 
     const createLiveBannerViewImpl = vi.fn(({ onRefresh }) => {
-      const element = document.createElement('section');
+        expect(feedHarness.applyRefreshMarkers).toHaveBeenCalledWith([]);
       const refreshButton = document.createElement('button');
       refreshButton.type = 'button';
       refreshButton.dataset.testid = 'live-banner-refresh';
@@ -438,7 +439,7 @@ describe('main app route wiring', () => {
       const element = document.createElement('section');
       const clearButton = document.createElement('button');
       clearButton.type = 'button';
-      clearButton.dataset.testid = 'live-banner-clear';
+        expect(feedHarness.applyRefreshMarkers).toHaveBeenCalledWith([901, 902]);
       clearButton.addEventListener('click', () => {
         onClear();
       });
@@ -510,7 +511,7 @@ describe('main app route wiring', () => {
       params: { feedType: 'new' },
     });
 
-    const app = createApp({
+        expect(feedHarness.clearRefreshMarkers).toHaveBeenCalledTimes(1);
       featureContainer,
       router,
       feedController: feedHarness.feedController,
