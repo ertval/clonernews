@@ -241,16 +241,13 @@ test('AUDIT-G-03 each comment presents the correct parent post', async ({ page }
 test('AUDIT-B-02 nested sub-comments render at ≥2 depth levels', async ({ page }) => {
   const openResult = await openCommentsPost(page);
 
-  test.skip(!openResult.ok, `AUDIT-B-02 dependency guard: ${openResult.reason}`);
+  expect(openResult.ok).toBe(true);
 
   await page.waitForSelector(COMMENT_ITEM_QUERY, { timeout: 10_000 });
   const comments = page.locator(COMMENT_ITEM_QUERY);
   const commentCount = await comments.count();
 
-  test.skip(
-    commentCount < 1,
-    'AUDIT-B-02 dependency guard: no comments are rendered for depth checks.',
-  );
+  expect(commentCount).toBeGreaterThanOrEqual(1);
 
   const depthValues = await comments.evaluateAll((nodes) =>
     nodes
@@ -258,10 +255,7 @@ test('AUDIT-B-02 nested sub-comments render at ≥2 depth levels', async ({ page
       .filter((depth) => Number.isInteger(depth) && depth >= 0),
   );
 
-  test.skip(
-    depthValues.length < 1,
-    'AUDIT-B-02 dependency guard: rendered comments do not expose depth metadata.',
-  );
+  expect(depthValues.length).toBeGreaterThanOrEqual(1);
 
   const maxDepth = depthValues.toSorted((leftDepth, rightDepth) => rightDepth - leftDepth)[0] ?? -1;
 

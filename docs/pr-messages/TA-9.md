@@ -3,6 +3,10 @@
 ## Required checks
 
 - [x] I read AGENTS.md and the agentic workflow guide.
+- [x] I ran npm run ci:quality locally.
+- [x] I ran npm run ci:policy locally.
+- [x] I verified my branch commits reference at least one ticket ID from docs/tickets.md.
+- [x] I confirmed changed files stay within the declared ticket track ownership scope.
 - [x] I ran the applicable local checks for this change.
 - [x] I listed the audit IDs affected by this change.
 - [x] I checked security sinks and trust boundaries.

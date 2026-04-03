@@ -219,28 +219,11 @@ test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
 test('AUDIT-B-01 Ask HN and Show HN tabs are visible', async ({ page }) => {
   await page.goto('');
 
-  const supportsStories =
-    (await hasAnySelector(page, FEED_TAB_SELECTORS.stories)) ||
-    (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.stories));
-  const supportsJobs =
-    (await hasAnySelector(page, FEED_TAB_SELECTORS.jobs)) ||
-    (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.jobs));
-  const supportsPolls =
-    (await hasAnySelector(page, FEED_TAB_SELECTORS.polls)) ||
-    (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.polls));
+  const askTab = await waitForAnySelector(page, FEED_TAB_SELECTORS.ask, { timeoutMs: 6_000 });
+  const showTab = await waitForAnySelector(page, FEED_TAB_SELECTORS.show, { timeoutMs: 6_000 });
 
-  test.skip(
-    !(supportsStories && supportsJobs && supportsPolls),
-    'AUDIT-B-01 dependency guard (Track B / TB-2): baseline stories/jobs/polls post-type selectors are not all available yet.',
-  );
-
-  const askTab = await findFirstLocator(page, FEED_TAB_SELECTORS.ask);
-  const showTab = await findFirstLocator(page, FEED_TAB_SELECTORS.show);
-
-  test.skip(
-    !askTab || !showTab,
-    'AUDIT-B-01 dependency guard (Track B / TB-2): Ask HN and/or Show HN tab selectors are not available in this branch yet.',
-  );
+  expect(askTab).not.toBeNull();
+  expect(showTab).not.toBeNull();
 
   await expect(askTab).toBeVisible();
   await expect(showTab).toBeVisible();

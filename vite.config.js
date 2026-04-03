@@ -4,9 +4,9 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
-export default defineConfig(({ command }) => ({
-  // Dev keeps root (/) available for the status landing page, while build keeps GitHub Pages subpath assets.
-  base: command === 'build' ? '/clonernews/' : '/',
+export default defineConfig({
+  // The project is served from /clonernews/ in both preview and production.
+  base: '/clonernews/',
   // Multi-page inputs keep a lightweight status landing at / and the SPA shell at /clonernews/.
   build: {
     rollupOptions: {
@@ -24,4 +24,4 @@ export default defineConfig(({ command }) => ({
     include: ['tests/**/*.test.js'],
     clearMocks: true,
   },
-}));
+});

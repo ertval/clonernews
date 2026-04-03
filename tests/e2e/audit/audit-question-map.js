@@ -107,10 +107,43 @@ const duplicateAuditIds = [
   ),
 ].toSorted();
 
+const REQUIRED_AUDIT_IDS = Object.freeze([
+  'AUDIT-F-01',
+  'AUDIT-F-02',
+  'AUDIT-F-03',
+  'AUDIT-F-04',
+  'AUDIT-F-05',
+  'AUDIT-G-01',
+  'AUDIT-G-02',
+  'AUDIT-G-03',
+  'AUDIT-G-04',
+  'AUDIT-G-05',
+  'AUDIT-B-01',
+  'AUDIT-B-02',
+]);
+
+const presentAuditIdSet = new Set(AUDIT_QUESTION_MAP.map((entry) => entry.id));
+const missingRequiredAuditIds = REQUIRED_AUDIT_IDS.filter(
+  (requiredAuditId) => !presentAuditIdSet.has(requiredAuditId),
+).toSorted();
+const unexpectedAuditIds = [...presentAuditIdSet]
+  .filter((presentAuditId) => !REQUIRED_AUDIT_IDS.includes(presentAuditId))
+  .toSorted();
+
 if (duplicateAuditIds.length > 0) {
   throw new Error(
     `Duplicate audit IDs detected in AUDIT_QUESTION_MAP: ${duplicateAuditIds.join(', ')}`,
   );
+}
+
+if (missingRequiredAuditIds.length > 0) {
+  throw new Error(
+    `Missing required audit IDs in AUDIT_QUESTION_MAP: ${missingRequiredAuditIds.join(', ')}`,
+  );
+}
+
+if (unexpectedAuditIds.length > 0) {
+  throw new Error(`Unexpected audit IDs in AUDIT_QUESTION_MAP: ${unexpectedAuditIds.join(', ')}`);
 }
 
 export default AUDIT_QUESTION_MAP;

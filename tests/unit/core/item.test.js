@@ -9,17 +9,33 @@ import {
   isHnItemType,
 } from '../../../src/core/entities/item.js';
 
+const REQUIRED_HN_FIELDS = [
+  'id',
+  'type',
+  'by',
+  'time',
+  'text',
+  'kids',
+  'url',
+  'score',
+  'title',
+  'parts',
+  'descendants',
+  'parent',
+];
+
 describe('hn item entity', () => {
   it('exposes the expected item types', () => {
     // These checks ensure the downstream validators keep the same set of supported item kinds.
     expect(HN_ITEM_TYPES).toEqual(['story', 'job', 'poll', 'pollopt', 'comment']);
+    expect(Object.isFrozen(HN_ITEM_TYPES)).toBe(true);
     expect(isHnItemType('story')).toBe(true);
     expect(isHnItemType('unknown')).toBe(false);
   });
 
-  it('lists the expected HN field names', () => {
+  it('lists the exact HN field names required by the core contract', () => {
     // The field list is a contract boundary, so tests protect it from accidental drift.
-    expect(HN_ITEM_FIELD_NAMES).toContain('title');
-    expect(HN_ITEM_FIELD_NAMES).toContain('parent');
+    expect(HN_ITEM_FIELD_NAMES).toEqual(REQUIRED_HN_FIELDS);
+    expect(Object.isFrozen(HN_ITEM_FIELD_NAMES)).toBe(true);
   });
 });

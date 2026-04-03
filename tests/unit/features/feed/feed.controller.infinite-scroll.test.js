@@ -274,5 +274,42 @@ describe('Feed Controller - Infinite Scroll', () => {
       // The old response should be ignored; listItems called twice (mount, switch).
       expect(mockListItems).toHaveBeenCalledTimes(2);
     });
+
+    it('keeps loading lock when stale response resolves before active request', async () => {
+      const onStateChange = vi.fn();
+      const pendingResolvers = [];
+
+      mockListItems.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            pendingResolvers.push(resolve);
+          }),
+      );
+
+      controller.mount(onStateChange);
+      controller.switchTab('new', onStateChange);
+
+      // Resolve the stale mount request while the tab-switch request is still pending.
+      pendingResolvers[0]?.({
+        ok: true,
+        data: { items: [{ id: 101, title: 'stale', type: 'story' }], hasMore: true },
+      });
+
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // The loading lock should still be held by the active switchTab request.
+      controller.loadMorePage(onStateChange);
+      expect(mockListItems).toHaveBeenCalledTimes(2);
+
+      // Resolve the active request to finish cleanup.
+      pendingResolvers[1]?.({
+        ok: true,
+        data: { items: [{ id: 202, title: 'active', type: 'story' }], hasMore: true },
+      });
+
+      await Promise.resolve();
+      await Promise.resolve();
+    });
   });
 });

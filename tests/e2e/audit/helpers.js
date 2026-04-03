@@ -32,7 +32,6 @@ export const POST_LINK_SELECTORS = Object.freeze({
     '[data-testid="feed-item"][data-item-type="story"] [data-testid="post-link"]',
     '[data-testid="feed-item"] [data-testid="post-link"]',
     'a[data-testid="post-link"][data-item-type="story"]',
-    'main a[href^="#/item/"]',
   ]),
   jobs: Object.freeze([
     '[data-testid="job-link"]',
@@ -41,7 +40,6 @@ export const POST_LINK_SELECTORS = Object.freeze({
     '[data-testid="feed-item"][data-item-type="job"] [data-testid="post-link"]',
     '[data-testid="feed-item"] [data-testid="post-link"]',
     'a[data-testid="post-link"][data-item-type="job"]',
-    'main a[href^="#/item/"]',
   ]),
   polls: Object.freeze([
     '[data-testid="poll-link"]',
@@ -50,7 +48,6 @@ export const POST_LINK_SELECTORS = Object.freeze({
     '[data-testid="feed-item"][data-item-type="poll"] [data-testid="post-link"]',
     '[data-testid="feed-item"] [data-testid="post-link"]',
     'a[data-testid="post-link"][data-item-type="poll"]',
-    'main a[href^="#/item/"]',
   ]),
 });
 
@@ -88,7 +85,6 @@ export const FEED_ITEM_TIME_SELECTORS = Object.freeze([
   '[data-testid="feed-item-time"]',
   '[data-testid="item-time"]',
   '[data-testid="time"]',
-  'time',
 ]);
 
 export const FEED_ITEM_TIME_ATTRIBUTES = Object.freeze([
@@ -120,7 +116,6 @@ export const COMMENT_ITEM_SELECTORS = Object.freeze([
 export const COMMENT_TIME_SELECTORS = Object.freeze([
   '[data-testid="comment-time"]',
   '[data-testid="time"]',
-  'time',
 ]);
 
 export const COMMENT_TIME_ATTRIBUTES = Object.freeze([

@@ -84,14 +84,12 @@ export const createFeedController = ({ listItems } = {}) => {
 
       // Ignore stale responses if a newer request has already started.
       if (requestId !== currentRequestId) {
-        isLoading = false;
         return;
       }
 
       if (!result.ok) {
         // On error, keep existing items and show error message (don't clear list).
         onStateChange(undefined, false, result.error, hasMorePages);
-        isLoading = false;
         return;
       }
 
@@ -100,18 +98,20 @@ export const createFeedController = ({ listItems } = {}) => {
 
       // Call onStateChange with items, loading state, error, and hasMore flag.
       onStateChange(result.data.items, false, undefined, hasMorePages);
-      isLoading = false;
     } catch (error) {
       // Ignore errors from aborted or stale requests.
       if (requestId !== currentRequestId) {
-        isLoading = false;
         return;
       }
 
       // Normalize error message for safe display.
       const errorMsg = error instanceof Error ? error.message : 'Failed to load feed.';
       onStateChange(undefined, false, errorMsg, hasMorePages);
-      isLoading = false;
+    } finally {
+      // Only the most recent request is allowed to release the loading lock.
+      if (requestId === currentRequestId) {
+        isLoading = false;
+      }
     }
   };
 

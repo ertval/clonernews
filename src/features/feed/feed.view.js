@@ -386,6 +386,81 @@ export const createFeedView = ({ container, controller }) => {
   let activeTabType = 'top';
   let pendingTabType = null;
   let loadingTabType = 'top';
+  let renderedItemIds = new Set();
+
+  const toItemIdKey = (item) => {
+    if (!item || typeof item !== 'object') {
+      return null;
+    }
+
+    if (typeof item.id === 'number' || typeof item.id === 'string') {
+      return String(item.id);
+    }
+
+    return null;
+  };
+
+  const toUniqueItemsForRender = (items) => {
+    const seenIds = new Set();
+    const uniqueItems = [];
+
+    for (const item of items) {
+      const idKey = toItemIdKey(item);
+
+      // Items without a stable ID cannot be deduplicated safely.
+      if (idKey === null) {
+        uniqueItems.push(item);
+        continue;
+      }
+
+      if (seenIds.has(idKey)) {
+        continue;
+      }
+
+      seenIds.add(idKey);
+      uniqueItems.push(item);
+    }
+
+    return uniqueItems;
+  };
+
+  const toUniqueItemsForAppend = (items) => {
+    const seenIds = new Set();
+    const uniqueItems = [];
+
+    for (const item of items) {
+      const idKey = toItemIdKey(item);
+
+      // Items without a stable ID cannot be deduplicated safely.
+      if (idKey === null) {
+        uniqueItems.push(item);
+        continue;
+      }
+
+      if (seenIds.has(idKey) || renderedItemIds.has(idKey)) {
+        continue;
+      }
+
+      seenIds.add(idKey);
+      uniqueItems.push(item);
+    }
+
+    return uniqueItems;
+  };
+
+  const trackRenderedItemIds = (items, shouldReset = false) => {
+    if (shouldReset) {
+      renderedItemIds = new Set();
+    }
+
+    for (const item of items) {
+      const idKey = toItemIdKey(item);
+
+      if (idKey !== null) {
+        renderedItemIds.add(idKey);
+      }
+    }
+  };
 
   const syncTabVisualState = () => {
     for (const tabEntry of mountedTabButtons) {
@@ -411,12 +486,14 @@ export const createFeedView = ({ container, controller }) => {
   const onStateChange = (items, isLoading, error, hasMore) => {
     // Loading state: show skeletons for initial load.
     if (isLoading) {
+      renderedItemIds = new Set();
       renderSkeletons(listContainer, loadingTabType);
       return;
     }
 
     // Error state: show error message (don't clear list if appending).
     if (error) {
+      renderedItemIds = new Set();
       renderError(listContainer, error);
       return;
     }
@@ -428,10 +505,14 @@ export const createFeedView = ({ container, controller }) => {
 
       // For initial page, items are already filtered by controller; replace list.
       if (!hasRenderedStories) {
-        renderStoryCards(listContainer, items);
+        const uniqueItems = toUniqueItemsForRender(items);
+        renderStoryCards(listContainer, uniqueItems);
+        trackRenderedItemIds(uniqueItems, true);
       } else {
         // For appended pages, add to existing list via DocumentFragment.
-        appendStoryCards(listContainer, items);
+        const uniqueItems = toUniqueItemsForAppend(items);
+        appendStoryCards(listContainer, uniqueItems);
+        trackRenderedItemIds(uniqueItems);
       }
     }
 
@@ -500,11 +581,11 @@ export const createFeedView = ({ container, controller }) => {
    * @returns {void}
    */
   const handleSentinelIntersect = (entries) => {
-    for (const entry of entries) {
-      // Trigger load only when sentinel enters viewport.
-      if (entry.isIntersecting) {
-        void controller.loadMorePage(onStateChange);
-      }
+    const didIntersect = entries.some((entry) => entry.isIntersecting);
+
+    // Trigger load once per observer callback when the sentinel enters the viewport.
+    if (didIntersect) {
+      void controller.loadMorePage(onStateChange);
     }
   };
 
@@ -564,6 +645,7 @@ export const createFeedView = ({ container, controller }) => {
 
     // Abort any pending requests via controller.
     controller.unmount();
+    renderedItemIds = new Set();
     clearElement(container);
   };
 

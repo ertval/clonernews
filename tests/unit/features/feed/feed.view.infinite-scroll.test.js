@@ -99,6 +99,29 @@ describe('Feed View - Infinite Scroll', () => {
 
       expect(mockObserverInstance.disconnect).toHaveBeenCalled();
     });
+
+    it('triggers loadMore once per observer callback even with multiple intersecting entries', () => {
+      let observerCallback;
+      const mockObserverInstance = {
+        observe: vi.fn(),
+        disconnect: vi.fn(),
+      };
+
+      global.IntersectionObserver = vi.fn((callback) => {
+        observerCallback = callback;
+        return mockObserverInstance;
+      });
+
+      const view = createFeedView({ container, controller: mockController });
+      view.mount();
+
+      observerCallback?.([
+        { isIntersecting: true, target: container },
+        { isIntersecting: true, target: container },
+      ]);
+
+      expect(mockController.loadMorePage).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('State changes and rendering', () => {
@@ -161,6 +184,41 @@ describe('Feed View - Infinite Scroll', () => {
       // Should now have 2 cards (not replaced).
       const allCards = container.querySelectorAll('[data-testid^="feed-card-"]');
       expect(allCards.length).toBe(2);
+    });
+
+    it('skips duplicate items when appending more pages', () => {
+      const view = createFeedView({ container, controller: mockController });
+
+      let onStateChange;
+      mockController.mount.mockImplementation((callback) => {
+        onStateChange = callback;
+      });
+
+      view.mount();
+
+      onStateChange(
+        [{ id: 1, title: 'Story 1', by: 'user1', time: 1000, score: 10, descendants: 5 }],
+        false,
+        undefined,
+        true,
+      );
+
+      // Page append contains one duplicate id and one new id.
+      onStateChange(
+        [
+          { id: 1, title: 'Story 1 duplicate', by: 'user1', time: 1000, score: 10, descendants: 5 },
+          { id: 2, title: 'Story 2', by: 'user2', time: 2000, score: 20, descendants: 10 },
+        ],
+        false,
+        undefined,
+        true,
+      );
+
+      const allCards = container.querySelectorAll('[data-testid^="feed-card-"]');
+      const duplicateCards = container.querySelectorAll('[data-testid="feed-card-1"]');
+
+      expect(allCards.length).toBe(2);
+      expect(duplicateCards.length).toBe(1);
     });
 
     it('uses DocumentFragment for batch inserts', () => {
