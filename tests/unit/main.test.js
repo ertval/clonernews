@@ -450,11 +450,14 @@ describe('main app route wiring', () => {
     });
 
     const clear = vi.fn(async () => ({ ok: true, data: undefined }));
-    const createLiveBannerControllerImpl = vi.fn(() => ({
+    const createLiveBannerControllerImpl = vi.fn(({ onClear }) => ({
       mount: vi.fn(),
       unmount: vi.fn(),
       refresh: vi.fn(async () => ({ ok: true, data: undefined })),
-      clear,
+      clear: vi.fn(async () => {
+        await onClear();
+        return clear();
+      }),
     }));
 
     const app = createApp({

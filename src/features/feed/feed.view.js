@@ -634,7 +634,9 @@ export const createFeedView = ({ container, controller }) => {
 
     for (const card of renderedCards) {
       card.classList.remove('feed-card--refresh-highlight');
-      card.querySelectorAll('.feed-card__refresh-marker').forEach((marker) => marker.remove());
+      card.querySelectorAll('.feed-card__refresh-marker').forEach((marker) => {
+        marker.remove();
+      });
 
       const itemId = Number(card.getAttribute('data-item-id'));
 
