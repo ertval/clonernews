@@ -70,7 +70,9 @@
 
 /* Each comment item derives its indentation from the depth variable supplied by the view layer. */
 .comments-tree__item {
+  box-sizing: border-box;
   position: relative;
+  inline-size: 100%;
   min-width: 0;
   padding-inline-start: min(calc(var(--comment-depth, 0) * 1.05rem), 6rem);
 }
