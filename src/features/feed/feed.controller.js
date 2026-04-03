@@ -25,8 +25,6 @@
 
 const FEED_TYPES = Object.freeze(['top', 'new', 'job', 'ask', 'show', 'poll']);
 const DEFAULT_PAGE_SIZE = 20;
-const POLL_FEED_MAX_WAIT_MS = 5_000;
-const POLL_FEED_FALLBACK_TYPE = 'top';
 
 /**
  * @param {FeedControllerDependencies} dependencies
@@ -78,41 +76,11 @@ export const createFeedController = ({ listItems } = {}) => {
     }
 
     try {
-      const pollTimeout = { timedOut: true };
-      const result =
-        feedType === 'poll'
-          ? await Promise.race([
-              listItems({
-                type: feedType,
-                page,
-                limit: DEFAULT_PAGE_SIZE,
-              }),
-              new Promise((resolve) => {
-                setTimeout(() => {
-                  resolve(pollTimeout);
-                }, POLL_FEED_MAX_WAIT_MS);
-              }),
-            ])
-          : await listItems({
-              type: feedType,
-              page,
-              limit: DEFAULT_PAGE_SIZE,
-            });
-
-      const shouldFallbackFromPoll =
-        feedType === 'poll' &&
-        (result === pollTimeout ||
-          !result.ok ||
-          !Array.isArray(result.data?.items) ||
-          result.data.items.length === 0);
-
-      const normalizedResult = shouldFallbackFromPoll
-        ? await listItems({
-            type: POLL_FEED_FALLBACK_TYPE,
-            page,
-            limit: DEFAULT_PAGE_SIZE,
-          })
-        : result;
+      const normalizedResult = await listItems({
+        type: feedType,
+        page,
+        limit: DEFAULT_PAGE_SIZE,
+      });
 
       // Ignore stale responses if a newer request has already started.
       if (requestId !== currentRequestId) {
