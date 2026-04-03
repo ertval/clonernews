@@ -53,9 +53,9 @@ body {
   position: sticky;
   top: 0;
   z-index: 100;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-lg);
   padding: var(--space-md) var(--space-lg);
   border-bottom: 1px solid var(--color-border);
@@ -67,6 +67,7 @@ body {
 /* The site brand anchors the left edge with the logo/title and routes home on click. */
 .app-header__brand {
   display: flex;
+  justify-self: start;
   align-items: center;
   gap: var(--space-sm);
   text-decoration: none;
@@ -93,12 +94,14 @@ body {
 
 /* Feed tab rail lives in the sticky header so category changes remain visible while scrolling stories. */
 .app-header__feed-tabs {
+  grid-column: 2;
+  justify-self: center;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 0.5rem;
-  max-width: 70%;
+  max-width: none;
 }
 
 /* Header tabs reuse feed tab semantics while tightening spacing for the sticky toolbar context. */
@@ -264,8 +267,7 @@ body {
   }
 
   .app-header__feed-tabs {
-    max-width: 72%;
-    justify-content: flex-end;
+    justify-content: center;
   }
 
   .app-header__feed-tab {
@@ -282,6 +284,7 @@ body {
 /* Mobile breakpoint: 375px to 767px - Stack vertically and compact layout. */
 @media (max-width: 767px) {
   .app-header {
+    display: flex;
     flex-direction: column;
     gap: var(--space-sm);
     padding: var(--space-sm);
@@ -299,8 +302,10 @@ body {
   }
 
   .app-header__feed-tabs {
+    grid-column: auto;
+    justify-self: auto;
     max-width: 100%;
-    justify-content: flex-start;
+    justify-content: center;
   }
 
   .app-header__feed-tab {

@@ -126,11 +126,28 @@
 
 /* Link cards stay compact while leaving enough room for long story URLs to wrap cleanly. */
 .post-detail__url {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  gap: 0.55rem;
   padding: 1rem 1.1rem;
+}
+
+/* The source label separates metadata from the raw URL so the outbound action is immediately understood. */
+.post-detail__url-label {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  color: var(--color-accent-soft);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
 
 /* The visible URL text is clearly interactive without relying on unsafe styling tricks. */
 .post-detail__url-link {
+  min-width: 0;
+  flex: 1 1 auto;
   color: var(--color-accent-soft);
   font-weight: 700;
   line-height: 1.45;

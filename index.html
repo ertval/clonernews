@@ -13,28 +13,51 @@
     <!-- Shared app stylesheet keeps the welcome page visually consistent with the runtime shell. -->
     <link rel="stylesheet" href="/src/app.css" />
     <style>
+      :root {
+        --phi-xs: 0.62rem;
+        --phi-sm: 1rem;
+        --phi-md: 1.62rem;
+        --phi-lg: 2.62rem;
+      }
+
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+      }
+
+      #app,
+      .app-main,
+      .app-feature {
+        height: 100%;
+      }
+
       .welcome-boot {
+        min-height: calc(100vh - 5.5rem);
+        align-content: start;
         justify-items: center;
         text-align: center;
-        width: min(84rem, calc(100% - 2rem));
+        width: min(82rem, calc(100% - var(--phi-lg)));
+        padding: var(--phi-md) 0 var(--phi-sm);
+        gap: var(--phi-sm);
       }
 
       .welcome-lede,
       .welcome-supporting {
-        max-width: 62rem;
+        max-width: 58rem;
       }
 
       .welcome-tech-grid {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, max-content));
         justify-content: center;
-        gap: 0.75rem;
+        gap: var(--phi-xs);
       }
 
       .welcome-panel {
-        width: min(76rem, 100%);
+        width: min(72rem, 100%);
         margin: 0 auto;
-        padding: 1.2rem 1.3rem;
+        padding: var(--phi-sm) var(--phi-md);
         text-align: left;
         border: 1px solid var(--color-border);
         border-radius: 1rem;
@@ -43,26 +66,32 @@
       }
 
       .welcome-panel h2 {
-        margin: 0 0 0.7rem;
+        margin: 0 0 var(--phi-xs);
         color: var(--color-text-strong);
         font-size: clamp(1.15rem, 1.6vw, 1.4rem);
       }
 
       .welcome-list {
-        margin: 0.9rem 0 0;
-        padding-left: 1.2rem;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--phi-md);
+        row-gap: var(--phi-xs);
+        margin: var(--phi-md) 0 0;
+        padding-left: var(--phi-md);
         color: var(--color-text-muted);
       }
 
       .welcome-list li {
-        margin: 0.42rem 0;
+        margin: 0;
+        break-inside: avoid;
       }
 
       .welcome-actions {
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        gap: 0.75rem;
+        margin-top: var(--phi-xs);
+        gap: var(--phi-sm);
       }
 
       .welcome-open-app {
@@ -89,15 +118,37 @@
         .welcome-tech-grid {
           grid-template-columns: repeat(3, minmax(0, max-content));
         }
+
+        .welcome-list {
+          grid-template-columns: 1fr;
+        }
       }
 
       @media (max-width: 640px) {
+        html,
+        body {
+          overflow: auto;
+        }
+
+        #app,
+        .app-main,
+        .app-feature {
+          height: auto;
+        }
+
         .welcome-tech-grid {
           grid-template-columns: repeat(2, minmax(0, max-content));
         }
 
         .welcome-panel {
           width: 100%;
+          padding: var(--phi-sm);
+        }
+
+        .welcome-boot {
+          min-height: auto;
+          width: min(82rem, calc(100% - calc(var(--phi-sm) + var(--phi-xs))));
+          padding-top: var(--phi-sm);
         }
       }
     </style>
@@ -129,7 +180,7 @@
               <span class="pill">✅ CI quality gates</span>
             </div>
             <div class="welcome-panel" aria-label="Project highlights and implementation summary">
-              <h2>What this deliverable includes</h2>
+              <h2>What this final deliverable includes</h2>
               <p class="supporting-copy welcome-supporting">
                 clonernews is a polished static Hacker News client with clear architectural
                 boundaries, expressive UI foundations, and a strict safety posture. The app is
@@ -141,7 +192,12 @@
                 <li>Hash-based routing for static hosting compatibility.</li>
                 <li>HN API adapter, cache adapter, throttling, and core use-cases are integrated.</li>
                 <li>Feed, post detail, comments, live updates, and audit-friendly test hooks.</li>
-                <li>Unit, integration, and e2e audit coverage with quality/policy gate scripts.</li>
+                <li>Live-data notifications are throttled at a 5-second minimum interval.</li>
+                <li>Batch item fetching uses bounded concurrency to keep UI responsive.</li>
+                <li>Network requests use AbortController timeout boundaries.</li>
+                <li>DOM rendering uses safe sinks and sanitized API HTML fields.</li>
+                <li>Vitest, Playwright, and audit traceability map quality to requirements.</li>
+                <li>Static build is deployment-ready for GitHub Pages hosting.</li>
               </ul>
             </div>
             <div class="welcome-actions">
