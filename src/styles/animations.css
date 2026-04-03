@@ -1,11 +1,21 @@
 /* Motion tokens stay tiny and reusable so the shell has life without becoming distracting.
    All animations follow a consistent timing curve for predictable motion. */
 
+:root {
+  --motion-duration-fast: 220ms;
+  --motion-duration-base: 360ms;
+  --motion-duration-emphasis: 520ms;
+  --motion-duration-slow: 760ms;
+  --motion-duration-loop: 1500ms;
+  --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-stagger-step: 42ms;
+}
+
 /* Fade in with gentle upward translation for entrance effects. */
 @keyframes fade-in-up {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(10px);
   }
 
   to {
@@ -18,7 +28,7 @@
 @keyframes slide-down {
   from {
     opacity: 0;
-    transform: translateY(-10px);
+    transform: translateY(-8px);
   }
 
   to {
@@ -31,7 +41,7 @@
 @keyframes fade-in-left {
   from {
     opacity: 0;
-    transform: translateX(-8px);
+    transform: translateX(-6px);
   }
 
   to {
@@ -66,5 +76,5 @@
 
 /* The boot screen animates in lightly so the first paint feels intentional but still fast. */
 .boot-screen {
-  animation: fade-in-up 520ms ease both;
+  animation: fade-in-up var(--motion-duration-slow) var(--motion-ease-standard) both;
 }

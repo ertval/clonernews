@@ -72,6 +72,7 @@ const createFeedHarness = () => {
   const mount = vi.fn();
   const unmount = vi.fn();
   const selectTab = vi.fn(async () => {});
+  const refresh = vi.fn(async () => {});
 
   const createFeedViewImpl = vi.fn(({ container }) => {
     const element = document.createElement('section');
@@ -85,7 +86,7 @@ const createFeedHarness = () => {
       element.remove();
     });
 
-    return { mount, unmount, selectTab };
+    return { mount, unmount, selectTab, refresh };
   });
 
   return {
@@ -97,6 +98,7 @@ const createFeedHarness = () => {
       loadMorePage: vi.fn(),
     },
     mount,
+    refresh,
     selectTab,
     unmount,
   };
@@ -317,7 +319,6 @@ describe('main app route wiring', () => {
           <button type="button" data-feed-type="top" data-testid="feed-tab-top">Top</button>
           <button type="button" data-feed-type="new" data-testid="feed-tab-new">New</button>
           <button type="button" data-feed-type="job" data-testid="feed-tab-jobs">Jobs</button>
-          <button type="button" data-feed-type="poll" data-testid="feed-tab-polls">Polls</button>
           <button type="button" data-feed-type="ask" data-testid="feed-tab-ask">Ask HN</button>
           <button type="button" data-feed-type="show" data-testid="feed-tab-show">Show HN</button>
         </header>
@@ -373,6 +374,39 @@ describe('main app route wiring', () => {
 
     expect(feedHarness.mount).toHaveBeenCalledTimes(1);
     expect(feedHarness.selectTab).toHaveBeenCalledWith('new');
+
+    app.stop();
+  });
+
+  it('wires live-banner refresh to an active feed refresh callback', async () => {
+    // Refreshing from the banner must trigger a real feed reload instead of only clearing banner state.
+    const featureContainer = createTestContainer();
+    const feedHarness = createFeedHarness();
+    const liveBannerHarness = createLiveBannerHarness();
+    const router = createFakeRouter(feedRoute);
+
+    const app = createApp({
+      featureContainer,
+      router,
+      feedController: feedHarness.feedController,
+      createFeedViewImpl: feedHarness.createFeedViewImpl,
+      pollUpdates: liveBannerHarness.pollUpdates,
+      createLiveBannerViewImpl: liveBannerHarness.createLiveBannerViewImpl,
+      createLiveBannerControllerImpl: liveBannerHarness.createLiveBannerControllerImpl,
+    });
+
+    app.start();
+    await flushMicrotasks();
+
+    const liveBannerControllerDependencies =
+      liveBannerHarness.createLiveBannerControllerImpl.mock.calls[0]?.[0];
+
+    const refreshResult = await liveBannerControllerDependencies?.onRefresh?.();
+    const secondRefreshResult = await liveBannerControllerDependencies?.onRefresh?.();
+
+    expect(refreshResult).toEqual({ ok: true, data: undefined });
+    expect(secondRefreshResult).toEqual({ ok: true, data: undefined });
+    expect(feedHarness.refresh).toHaveBeenCalledTimes(2);
 
     app.stop();
   });

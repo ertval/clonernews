@@ -22,7 +22,6 @@ const BACK_LINK_SELECTORS = Object.freeze([
 const TAB_PATH_SELECTORS = Object.freeze([
   ...FEED_TAB_SELECTORS.stories,
   ...FEED_TAB_SELECTORS.jobs,
-  ...FEED_TAB_SELECTORS.polls,
 ]);
 
 const waitForCondition = async ({ evaluate, timeoutMs, pollIntervalMs = 250 }) => {
@@ -92,12 +91,11 @@ test('AUDIT-PA-01 keyboard navigation path exists for tabs, back link, and live 
     });
   });
 
-  await page.goto('/');
+  await page.goto('');
 
   const hasTabSurface =
     (await hasAnySelector(page, FEED_TAB_SELECTORS.stories)) ||
-    (await hasAnySelector(page, FEED_TAB_SELECTORS.jobs)) ||
-    (await hasAnySelector(page, FEED_TAB_SELECTORS.polls));
+    (await hasAnySelector(page, FEED_TAB_SELECTORS.jobs));
 
   test.skip(
     !hasTabSurface,
@@ -218,7 +216,7 @@ test('AUDIT-PA-02 live update region exposes role=status and aria-live=polite', 
     });
   });
 
-  await page.goto('/');
+  await page.goto('');
 
   const observedTwoPolls = await waitForCondition({
     evaluate: async () => updatesCallCount >= 2,

@@ -49,7 +49,7 @@ const waitForLoadMoreEffect = async ({
 };
 
 test('AUDIT-F-04 load more posts without errors and without request spamming', async ({ page }) => {
-  await page.goto('/clonernews/');
+  await page.goto('');
   const jsErrorCollector = createJsErrorCollector(page);
   const requestTracker = createRequestTracker(page, (request) =>
     TRACKED_ENDPOINT_PATTERN.test(new URL(request.url()).pathname),

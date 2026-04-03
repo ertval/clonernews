@@ -35,6 +35,12 @@ The visual direction is deliberate: a dark, editorial-style canvas, warm accents
 - `npm run ci:policy` validates policy gates (PR metadata in CI, or branch ticket metadata locally) and architecture boundaries.
 - `npm run ci:all` runs both quality and policy gates.
 
+## 🧭 URL behavior
+
+- `/clonernews/` is the welcome landing page in preview/production.
+- `/clonernews/clonernews/index.html#/` is the SPA feed entrypoint.
+- App routes use hash routing (`#/`, `#/item/:id`), so refreshing an app URL preserves the current route.
+
 ## 🚧 Phase 0 status
 
 The shared kick-off, initial infra layer, and core styling foundation are in place:

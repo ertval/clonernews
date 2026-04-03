@@ -254,6 +254,74 @@ describe('Feed View - Infinite Scroll', () => {
       const allCards = container.querySelectorAll('[data-testid^="feed-card-"]');
       expect(allCards.length).toBe(11); // 1 initial + 10 new.
     });
+
+    it('applies incremental stagger delays to initial cards', () => {
+      const view = createFeedView({ container, controller: mockController });
+
+      let onStateChange;
+      mockController.mount.mockImplementation((callback) => {
+        onStateChange = callback;
+      });
+
+      view.mount();
+
+      onStateChange(
+        [
+          { id: 1, title: 'Story 1', by: 'user1', time: 1000, score: 10, descendants: 5 },
+          { id: 2, title: 'Story 2', by: 'user2', time: 2000, score: 20, descendants: 10 },
+          { id: 3, title: 'Story 3', by: 'user3', time: 3000, score: 30, descendants: 15 },
+        ],
+        false,
+        undefined,
+        true,
+      );
+
+      const cards = [...container.querySelectorAll('[data-testid^="feed-card-"]')];
+      const delays = cards.map((card) => card.style.getPropertyValue('--feed-stagger-delay'));
+
+      expect(delays[0]).toBe('0ms');
+      expect(delays[1]).toBeTruthy();
+      expect(delays[2]).toBeTruthy();
+      expect(delays[1]).not.toBe(delays[0]);
+      expect(delays[2]).not.toBe(delays[1]);
+    });
+
+    it('applies stagger delays to newly appended cards', () => {
+      const view = createFeedView({ container, controller: mockController });
+
+      let onStateChange;
+      mockController.mount.mockImplementation((callback) => {
+        onStateChange = callback;
+      });
+
+      view.mount();
+
+      onStateChange(
+        [{ id: 1, title: 'Story 1', by: 'user1', time: 1000, score: 10, descendants: 5 }],
+        false,
+        undefined,
+        true,
+      );
+
+      onStateChange(
+        [
+          { id: 2, title: 'Story 2', by: 'user2', time: 2000, score: 20, descendants: 10 },
+          { id: 3, title: 'Story 3', by: 'user3', time: 3000, score: 30, descendants: 15 },
+        ],
+        false,
+        undefined,
+        true,
+      );
+
+      const cardTwo = container.querySelector('[data-testid="feed-card-2"]');
+      const cardThree = container.querySelector('[data-testid="feed-card-3"]');
+
+      expect(cardTwo?.style.getPropertyValue('--feed-stagger-delay')).toBeTruthy();
+      expect(cardThree?.style.getPropertyValue('--feed-stagger-delay')).toBeTruthy();
+      expect(cardThree?.style.getPropertyValue('--feed-stagger-delay')).not.toBe(
+        cardTwo?.style.getPropertyValue('--feed-stagger-delay'),
+      );
+    });
   });
 
   describe('Observer cleanup on hasMore=false', () => {

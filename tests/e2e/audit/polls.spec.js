@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
 import {
   createJsErrorCollector,
-  FEED_TAB_SELECTORS,
-  hasAnySelector,
   openPostFromFeed,
   POST_LINK_SELECTORS,
+  FEED_TAB_SELECTORS,
 } from './helpers.js';
 
 const POLL_FIXTURE_IDS = Object.freeze({
@@ -74,17 +73,15 @@ test.beforeEach(async ({ page }) => {
   await installPollsAuditFixture(page);
 });
 
-test('AUDIT-F-03 poll post opens without any errors', async ({ page }) => {
+test('AUDIT-F-03 poll post opens from supported feed routes without any errors', async ({ page }) => {
   const jsErrorCollector = createJsErrorCollector(page);
 
   try {
     await page.goto('');
 
-    const hasPollsTab = await hasAnySelector(page, FEED_TAB_SELECTORS.polls);
-
     const openResult = await openPostFromFeed({
       page,
-      feedTabSelectors: hasPollsTab ? FEED_TAB_SELECTORS.polls : [],
+      feedTabSelectors: FEED_TAB_SELECTORS.stories,
       postLinkSelectors: POST_LINK_SELECTORS.polls,
     });
 

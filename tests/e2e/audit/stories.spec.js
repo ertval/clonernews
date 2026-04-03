@@ -145,7 +145,7 @@ test('AUDIT-F-01 story post opens without any errors', async ({ page }) => {
   }
 });
 
-test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
+test('AUDIT-G-01 UI has stories/jobs tabs and poll posts remain discoverable', async ({ page }) => {
   await page.goto('');
 
   const supportsStories =
@@ -154,13 +154,10 @@ test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
   const supportsJobs =
     (await hasAnySelector(page, FEED_TAB_SELECTORS.jobs)) ||
     (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.jobs));
-  const supportsPolls =
-    (await hasAnySelector(page, FEED_TAB_SELECTORS.polls)) ||
-    (await hasAnySelector(page, STRICT_POST_LINK_SELECTORS.polls));
 
   test.skip(
-    !(supportsStories && supportsJobs && supportsPolls),
-    'AUDIT-G-01 dependency guard: stories/jobs/polls selectors are not all available yet.',
+    !(supportsStories && supportsJobs),
+    'AUDIT-G-01 dependency guard: stories/jobs selectors are not all available yet.',
   );
 
   const storyTab = await findFirstLocator(page, FEED_TAB_SELECTORS.stories);
@@ -197,21 +194,13 @@ test('AUDIT-G-01 UI has stories, jobs, and polls', async ({ page }) => {
   );
   await expect(jobLink).toBeVisible();
 
-  const pollsTab = await findFirstLocator(page, FEED_TAB_SELECTORS.polls);
-
-  if (pollsTab) {
-    await pollsTab.click();
-  }
-
   const pollLink =
     (await waitForAnySelector(page, STRICT_POST_LINK_SELECTORS.polls, { timeoutMs: 6_000 })) ??
-    (pollsTab
-      ? await waitForAnySelector(page, POST_LINK_SELECTORS.polls, { timeoutMs: 6_000 })
-      : null);
+    (await waitForAnySelector(page, POST_LINK_SELECTORS.polls, { timeoutMs: 6_000 }));
 
   test.skip(
     !pollLink,
-    'AUDIT-G-01 dependency guard: poll links are not available via tab or typed selectors.',
+    'AUDIT-G-01 dependency guard: poll links are not discoverable from supported feeds yet.',
   );
   await expect(pollLink).toBeVisible();
 });

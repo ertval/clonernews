@@ -25,9 +25,11 @@ If docs conflict, use this order:
 ## Onboarding
 
 1. Run setup checks: `npm ci`, `npm run check`, `npm test`, `npm run dev`.
-2. Keep the boundaries in mind: `src/core/` has no DOM/fetch, `src/infra/` has no DOM, and API HTML must be sanitized with DOMPurify.
-3. Claim a ticket in [docs/tickets.md](tickets.md) by changing `[ ]` to `[-]`.
-4. Confirm the ticket requirements in [docs/implementation-plan.md](implementation-plan.md) and the matching audit items in [docs/audit.md](audit.md).
+2. URL model: `/clonernews/` serves the welcome landing page, while `/clonernews/clonernews/index.html#/` is the SPA feed entrypoint.
+3. Route persistence: app navigation is hash-based, so refreshing `/clonernews/clonernews/index.html#/item/<id>` must keep the same detail route.
+4. Keep the boundaries in mind: `src/core/` has no DOM/fetch, `src/infra/` has no DOM, and API HTML must be sanitized with DOMPurify.
+5. Claim a ticket in [docs/tickets.md](tickets.md) by changing `[ ]` to `[-]`.
+6. Confirm the ticket requirements in [docs/implementation-plan.md](implementation-plan.md) and the matching audit items in [docs/audit.md](audit.md).
 
 ## Ticket to PR
 

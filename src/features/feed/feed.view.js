@@ -20,13 +20,13 @@ import { formatRelativeTime } from '../../shared/time-format.js';
  * @property {() => void} mount
  * @property {() => void} unmount
  * @property {(tabType: string) => Promise<void>} selectTab
+ * @property {() => Promise<void>} refresh
  */
 
 const FEED_TYPES = Object.freeze([
   { id: 'top', label: 'Top' },
   { id: 'new', label: 'New' },
   { id: 'job', label: 'Jobs' },
-  { id: 'poll', label: 'Polls' },
   { id: 'ask', label: 'Ask HN' },
   { id: 'show', label: 'Show HN' },
 ]);
@@ -39,10 +39,12 @@ const TAB_TEST_IDS_BY_FEED_TYPE = Object.freeze({
   top: 'feed-tab-top',
   new: 'feed-tab-new',
   job: 'feed-tab-jobs',
-  poll: 'feed-tab-polls',
   ask: 'feed-tab-ask',
   show: 'feed-tab-show',
 });
+
+const FEED_CARD_STAGGER_STEP_MS = 42;
+const FEED_CARD_STAGGER_MAX_INDEX = 8;
 
 // Protocol whitelist for safe external links.
 const SAFE_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:']);
@@ -237,6 +239,11 @@ const createStoryCard = (item) => {
   return card;
 };
 
+const applyFeedCardStagger = (card, cardIndex) => {
+  const staggerIndex = Math.min(cardIndex, FEED_CARD_STAGGER_MAX_INDEX);
+  card.style.setProperty('--feed-stagger-delay', `${staggerIndex * FEED_CARD_STAGGER_STEP_MS}ms`);
+};
+
 /**
  * Create the fallback tab navigation bar when shell-level tabs are unavailable.
  * @returns {{ nav: HTMLElement, tabButtons: Array<{ feedTypeId: string, button: HTMLButtonElement }> }}
@@ -322,7 +329,11 @@ const renderSkeletons = (listContainer, feedTypeId = 'top') => {
  */
 const renderStoryCards = (listContainer, items) => {
   clearElement(listContainer);
-  const cards = items.map(createStoryCard);
+  const cards = items.map((item, cardIndex) => {
+    const card = createStoryCard(item);
+    applyFeedCardStagger(card, cardIndex);
+    return card;
+  });
   appendChildren(listContainer, cards);
 };
 
@@ -335,7 +346,11 @@ const renderStoryCards = (listContainer, items) => {
 const appendStoryCards = (listContainer, items) => {
   // Use DocumentFragment for batch insert to avoid reflow thrashing.
   const fragment = document.createDocumentFragment();
-  const cards = items.map(createStoryCard);
+  const cards = items.map((item, cardIndex) => {
+    const card = createStoryCard(item);
+    applyFeedCardStagger(card, cardIndex);
+    return card;
+  });
   appendChildren(fragment, cards);
   listContainer.append(fragment);
 };
@@ -628,6 +643,11 @@ export const createFeedView = ({ container, controller }) => {
     controller.mount(onStateChange);
   };
 
+  const refresh = async () => {
+    const targetTabType = pendingTabType ?? activeTabType;
+    await handleTabClick(targetTabType);
+  };
+
   /**
    * Unmount and clean up: disconnect observer, abort pending requests.
    * @returns {void}
@@ -653,6 +673,7 @@ export const createFeedView = ({ container, controller }) => {
     mount,
     unmount,
     selectTab: handleTabClick,
+    refresh,
   };
 };
 

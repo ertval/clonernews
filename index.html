@@ -1,92 +1,67 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <!-- SPA shell entrypoint so the root route serves the routed app directly. -->
+    <!-- Root landing page intentionally differs from the SPA shell and only links into the app entrypoint. -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="clonernews is a polished Hacker News client built with vanilla JavaScript, Vite, and accessible UI patterns."
+      content="Welcome page for clonernews with project overview and a stable entry into the app feed."
     />
     <meta name="theme-color" content="#0b1020" />
-    <title>clonernews</title>
+    <title>clonernews - Welcome</title>
     <link rel="stylesheet" href="/src/app.css" />
   </head>
-  <body>
+  <body class="landing-page">
     <div id="app">
       <header class="app-header" role="banner">
-        <a href="#/" class="app-header__brand" data-testid="app-header-brand">🗞️ clonernews</a>
-        <nav
-          class="app-header__nav app-header__feed-tabs"
-          aria-label="Feed navigation"
-          data-testid="feed-tabs"
-        >
-          <button
-            type="button"
-            class="feed__tab-button app-header__feed-tab"
-            data-testid="feed-tab-top"
-            data-feed-type="top"
-          >
-            Top
-          </button>
-          <button
-            type="button"
-            class="feed__tab-button app-header__feed-tab"
-            data-testid="feed-tab-new"
-            data-feed-type="new"
-          >
-            New
-          </button>
-          <button
-            type="button"
-            class="feed__tab-button app-header__feed-tab"
-            data-testid="feed-tab-jobs"
-            data-feed-type="job"
-          >
-            Jobs
-          </button>
-          <button
-            type="button"
-            class="feed__tab-button app-header__feed-tab"
-            data-testid="feed-tab-polls"
-            data-feed-type="poll"
-          >
-            Polls
-          </button>
-          <button
-            type="button"
-            class="feed__tab-button app-header__feed-tab"
-            data-testid="feed-tab-ask"
-            data-feed-type="ask"
-          >
-            Ask HN
-          </button>
-          <button
-            type="button"
-            class="feed__tab-button app-header__feed-tab"
-            data-testid="feed-tab-show"
-            data-feed-type="show"
-          >
-            Show HN
-          </button>
-        </nav>
+        <a href="/" class="app-header__brand" data-testid="app-header-brand">🗞️ clonernews</a>
       </header>
       <main class="app-main" role="main">
         <div class="app-feature">
-          <div class="boot-screen" aria-labelledby="boot-title">
-            <p class="eyebrow">App Runtime</p>
-            <h1 id="boot-title" class="display-title">clonernews</h1>
-            <p class="lede">
-              A clean, fast Hacker News client built with vanilla JavaScript, thoughtful
-              architecture, and a typography-first visual system.
+          <section class="welcome-screen" data-testid="welcome-root" aria-labelledby="welcome-title">
+            <p class="eyebrow">Welcome · Intro Experience</p>
+            <h1 id="welcome-title" class="display-title">clonernews</h1>
+            <p class="lede welcome-lede">
+              A clean, fast Hacker News client built with vanilla JavaScript, feature-first
+              architecture, and an accessible, typography-driven UI.
             </p>
-          </div>
+            <div class="welcome-tech-grid" aria-label="Implementation highlights">
+              <span class="pill">⚡ Vite + ESM</span>
+              <span class="pill">🧭 Hash Router</span>
+              <span class="pill">🧪 Vitest</span>
+              <span class="pill">🎭 Playwright</span>
+              <span class="pill">🧱 Core / Infra / Shared layers</span>
+              <span class="pill">🔒 DOMPurify safety policy</span>
+            </div>
+            <div class="welcome-panel" aria-label="Project highlights and implementation summary">
+              <h2>What this deliverable includes</h2>
+              <p class="supporting-copy">
+                clonernews is a polished static Hacker News client with clear architectural
+                boundaries, expressive UI foundations, and a strict safety posture.
+              </p>
+              <ul class="welcome-list">
+                <li>Stories, jobs, ask, and show feeds with bounded batching.</li>
+                <li>Item detail view with sanitized API HTML rendering.</li>
+                <li>Comments tree, polls, and live update notifications.</li>
+                <li>Hash-based routing that is compatible with static hosting.</li>
+              </ul>
+            </div>
+            <div class="welcome-actions">
+              <a
+                class="welcome-open-app"
+                data-testid="welcome-open-app"
+                href="/clonernews/clonernews/index.html#/"
+              >
+                Open app
+              </a>
+            </div>
+          </section>
         </div>
       </main>
       <footer class="app-footer" role="contentinfo">
         <span>© 2026 · Alex Smyroglou · Ertval Karameta · Stefanos Ntentopoulos</span>
       </footer>
     </div>
-    <script type="module" src="/src/main.js"></script>
   </body>
 </html>

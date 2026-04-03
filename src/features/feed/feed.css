@@ -54,11 +54,11 @@
   text-transform: uppercase;
   cursor: pointer;
   transition:
-    transform 160ms ease,
-    border-color 160ms ease,
-    background-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease;
+    transform var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
 /* Pending tabs provide immediate feedback between click and settled active state. */
@@ -92,7 +92,7 @@
     rgba(255, 180, 92, 0.9),
     rgba(255, 180, 92, 0)
   );
-  animation: feed-tab-pending-sweep 900ms linear infinite;
+  animation: feed-tab-pending-sweep var(--motion-duration-loop) linear infinite;
 }
 
 /* Hover feedback gives the tabs a clearer interactive state without overwhelming the page. */
@@ -134,7 +134,7 @@
     rgba(255, 255, 255, 0.03);
   box-shadow: var(--shadow-soft);
   overflow: clip;
-  animation: fade-in-up 260ms ease both;
+  animation: fade-in-up var(--motion-duration-base) var(--motion-ease-standard) both;
 }
 
 /* The headline keeps loading copy aligned with the app's editorial typography. */
@@ -179,7 +179,7 @@
   border: 2px solid rgba(255, 180, 92, 0.28);
   border-top-color: rgba(255, 180, 92, 0.92);
   border-radius: 999px;
-  animation: feed-loading-spin 900ms linear infinite;
+  animation: feed-loading-spin var(--motion-duration-loop) linear infinite;
 }
 
 /* Dot pulse complements the ring and reinforces in-progress feedback. */
@@ -189,7 +189,7 @@
   border-radius: 999px;
   background: rgba(255, 180, 92, 0.9);
   box-shadow: 0 0 0 0 rgba(255, 180, 92, 0.45);
-  animation: feed-loading-pulse 1100ms ease infinite;
+  animation: feed-loading-pulse var(--motion-duration-loop) ease infinite;
 }
 
 /* Story cards use the shared glass-card treatment to align the feed with the rest of the palette. */
@@ -206,10 +206,12 @@
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
   overflow: clip;
+  animation: fade-in-up var(--motion-duration-base) var(--motion-ease-standard) both;
+  animation-delay: var(--feed-stagger-delay, 0ms);
   transition:
-    transform 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+    transform var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-standard);
   cursor: pointer;
 }
 
@@ -309,7 +311,7 @@
 /* Skeleton cards keep their size while reducing visual noise during the loading state. */
 .feed-card--skeleton {
   min-height: 8rem;
-  animation: pulse 1.5s ease-in-out infinite;
+  animation: pulse var(--motion-duration-loop) ease-in-out infinite;
 }
 
 /* The loading pulse stays subtle so the feed does not flash aggressively. */

@@ -33,7 +33,7 @@ import { createHashRouter } from './shared/router.js';
 // The app title resets on route changes so both feed and detail screens share one stable baseline.
 const APP_TITLE = 'clonernews';
 const FEED_TAB_SELECTOR = '[data-feed-type]';
-const FEED_TYPES = new Set(['top', 'new', 'job', 'poll', 'ask', 'show']);
+const FEED_TYPES = new Set(['top', 'new', 'job', 'ask', 'show']);
 
 // The feed controller keeps Track B isolated while still letting the shell supply concrete contracts.
 const createDefaultFeedController = () =>
@@ -177,6 +177,13 @@ export const createApp = ({
     appendChildren(feedRouteElement, [bannerContainer, feedContainer]);
     replaceElementChildren(featureContainer, feedRouteElement);
 
+    const feedView = createFeedViewImpl({
+      container: feedContainer,
+      controller: feedController,
+    });
+
+    activeFeedView = feedView;
+
     let bannerController = null;
 
     // The banner button simply reuses the controller refresh contract so the view stays decoupled from shell logic.
@@ -189,15 +196,12 @@ export const createApp = ({
     bannerController = createLiveBannerControllerImpl({
       pollUpdates,
       view: bannerView,
-      onRefresh: async () => ok(undefined),
+      onRefresh: async () => {
+        // Refresh must trigger a real feed reload so banner acknowledgement reflects visible content updates.
+        await feedView.refresh?.();
+        return ok(undefined);
+      },
     });
-
-    const feedView = createFeedViewImpl({
-      container: feedContainer,
-      controller: feedController,
-    });
-
-    activeFeedView = feedView;
 
     currentView = {
       destroy() {

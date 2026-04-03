@@ -15,7 +15,7 @@
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
   overflow: clip;
-  animation: fade-in-up 420ms ease both;
+  animation: fade-in-up var(--motion-duration-emphasis) var(--motion-ease-standard) both;
 }
 
 /* A warm ambient bloom stops the section from reading like a generic stacked card. */
@@ -85,7 +85,7 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 10px 24px rgba(0, 0, 0, 0.16);
-  animation: fade-in-left 320ms ease both;
+  animation: fade-in-left var(--motion-duration-base) var(--motion-ease-standard) both;
 }
 
 /* Top-level comments get a little extra prominence so the thread starts with a stronger rhythm. */

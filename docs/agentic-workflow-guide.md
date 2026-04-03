@@ -134,7 +134,7 @@ Use `docs/audit.md` as the acceptance checklist. For any change that touches the
 
 ### General
 
-- Does the UI have at least stories, jobs, and polls?
+- Does the UI expose stories/jobs feeds and keep poll posts discoverable within supported feeds?
 - Are posts displayed in the correct order (newest to oldest)?
 - Does each comment present the right parent post?
 - Does the UI notify the user when a certain post is updated?

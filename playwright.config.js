@@ -13,7 +13,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173/clonernews/',
+    baseURL: 'http://127.0.0.1:4173/clonernews/clonernews/index.html#/',
   },
   webServer: {
     command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',

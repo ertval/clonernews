@@ -41,7 +41,7 @@ export const DEFAULT_LIST_ITEMS_LIMIT = 20;
 export const ITEM_FETCH_CONCURRENCY_CAP = 6;
 
 // The supported feed types mirror the API contract so invalid requests fail before any adapter call.
-const FEED_TYPES = Object.freeze(['top', 'new', 'ask', 'show', 'job', 'poll']);
+const FEED_TYPES = Object.freeze(['top', 'new', 'ask', 'show', 'job']);
 
 // Result helpers keep the control flow readable without repeating object literals.
 const ok = (data) => ({ ok: true, data });
@@ -101,7 +101,7 @@ export const createListItemsUseCase = ({ api } = {}) => {
 
     // Invalid feed types are rejected up front so no downstream fetch work is wasted.
     if (!isFeedType(type)) {
-      return err('Invalid feed type. Expected one of: top, new, ask, show, job, poll.');
+      return err('Invalid feed type. Expected one of: top, new, ask, show, job.');
     }
 
     // Page must stay positive so offset math never produces negative slices.
@@ -115,10 +115,8 @@ export const createListItemsUseCase = ({ api } = {}) => {
     }
 
     try {
-      // Polls do not have a dedicated endpoint, so they are derived from the top feed.
-      const sourceFeedType = type === 'poll' ? 'top' : type;
       // Feed IDs define the canonical order window, so pagination starts from the ID list itself.
-      const feedIdsResult = await api.getFeedIds(sourceFeedType);
+      const feedIdsResult = await api.getFeedIds(type);
 
       if (!feedIdsResult.ok) {
         return err(feedIdsResult.error);
@@ -130,57 +128,6 @@ export const createListItemsUseCase = ({ api } = {}) => {
       }
 
       const feedIds = feedIdsResult.data;
-
-      if (type === 'poll') {
-        const offset = (page - 1) * limit;
-        const requiredWindowEnd = offset + limit;
-        const requiredCountForHasMore = requiredWindowEnd + 1;
-        let collectedPollItems = [];
-
-        // Poll pages are assembled by scanning source IDs until this page and hasMore can be resolved.
-        for (
-          let index = 0;
-          index < feedIds.length && collectedPollItems.length < requiredCountForHasMore;
-          index += ITEM_FETCH_CONCURRENCY_CAP
-        ) {
-          const batchIds = feedIds.slice(index, index + ITEM_FETCH_CONCURRENCY_CAP);
-          const batchResults = await Promise.all(batchIds.map((id) => api.getItem(id)));
-
-          const batchPollItemsResult = batchResults.reduce(
-            (accumulator, itemResult, batchIndex) => {
-              if (!accumulator.ok) {
-                return accumulator;
-              }
-
-              const itemId = batchIds[batchIndex];
-
-              if (!itemResult.ok) {
-                return err(`Failed to fetch item ${itemId}: ${itemResult.error}`);
-              }
-
-              if (itemResult.data === null || itemResult.data.type !== 'poll') {
-                return accumulator;
-              }
-
-              return ok([...accumulator.data, itemResult.data]);
-            },
-            ok([]),
-          );
-
-          if (!batchPollItemsResult.ok) {
-            return batchPollItemsResult;
-          }
-
-          collectedPollItems = [...collectedPollItems, ...batchPollItemsResult.data];
-        }
-
-        const pageItems = collectedPollItems
-          .slice(offset, requiredWindowEnd)
-          .toSorted(compareNewestFirst);
-        const hasMore = collectedPollItems.length > requiredWindowEnd;
-
-        return ok({ items: pageItems, hasMore });
-      }
 
       // Offset math is derived from the requested page so the same page always maps to the same slice.
       const offset = (page - 1) * limit;
