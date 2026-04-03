@@ -436,6 +436,21 @@ export const createFeedView = ({ container, controller }) => {
   let loadingTabType = 'top';
   let hasMorePages = true;
   let isLoadingMore = false;
+  let loadedPostsCount = 0;
+
+  // Counter updates are scoped to this mounted view so switching routes or refresh resets naturally.
+  const setLoadedPostsCount = (count) => {
+    loadedPostsCount = Math.max(0, count);
+
+    const loadedCountElement = document.querySelector('[data-testid="feed-loaded-count"]');
+
+    if (!loadedCountElement) {
+      return;
+    }
+
+    loadedCountElement.textContent = `Loaded: ${loadedPostsCount}`;
+    loadedCountElement.setAttribute('data-count', String(loadedPostsCount));
+  };
 
   // Keep tab switches predictable by always resetting viewport position before loading a new feed.
   const scrollViewportToTop = () => {
@@ -511,9 +526,10 @@ export const createFeedView = ({ container, controller }) => {
    * @param {boolean} isLoading
    * @param {string | undefined} error
    * @param {boolean} hasMore
+  * @param {boolean | undefined=} isAppending
    * @returns {void}
    */
-  const onStateChange = (items, isLoading, error, hasMore) => {
+  const onStateChange = (items, isLoading, error, hasMore, isAppending) => {
     hasMorePages = hasMore;
 
     // Any settled state should clear pagination loading affordance.
@@ -525,6 +541,7 @@ export const createFeedView = ({ container, controller }) => {
     // Loading state: show skeletons for initial load.
     if (isLoading) {
       renderSkeletons(listContainer, loadingTabType);
+      setLoadedPostsCount(0);
       ensureObserverConnected();
       return;
     }
@@ -539,13 +556,16 @@ export const createFeedView = ({ container, controller }) => {
     if (Array.isArray(items)) {
       // Only previously rendered story cards should trigger append behavior; skeletons and errors should be replaced.
       const hasRenderedStories = listContainer.querySelector('[data-item-id]') !== null;
+      const shouldAppend = isAppending === true || (isAppending === undefined && hasRenderedStories);
 
       // For initial page, items are already filtered by controller; replace list.
-      if (!hasRenderedStories) {
+      if (!shouldAppend || !hasRenderedStories) {
         renderStoryCards(listContainer, items);
+        setLoadedPostsCount(items.length);
       } else {
         // For appended pages, add to existing list via DocumentFragment.
         appendStoryCards(listContainer, items);
+        setLoadedPostsCount(loadedPostsCount + items.length);
       }
     }
 
@@ -567,6 +587,7 @@ export const createFeedView = ({ container, controller }) => {
     scrollViewportToTop();
     loadingTabType = tabType;
     pendingTabType = tabType;
+    setLoadedPostsCount(0);
     syncTabVisualState();
 
     try {
@@ -645,6 +666,7 @@ export const createFeedView = ({ container, controller }) => {
    */
   const mount = () => {
     clearElement(container);
+    setLoadedPostsCount(0);
 
     // Prefer shell-level sticky tabs when available, with in-view fallback for isolated mounts.
     const shellTabButtons = FEED_TYPES.map((feedType) => ({
@@ -690,6 +712,7 @@ export const createFeedView = ({ container, controller }) => {
 
     // Abort any pending requests via controller.
     controller.unmount();
+    setLoadedPostsCount(0);
     clearElement(container);
   };
 

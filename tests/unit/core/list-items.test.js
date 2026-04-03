@@ -128,7 +128,7 @@ describe('list-items use case', () => {
     );
 
     expect(result.data.items).toHaveLength(20);
-    expect(result.data.items.map((item) => item.id)).toEqual(createSequentialIds(20).toReversed());
+    expect(result.data.items.map((item) => item.id)).toEqual(createSequentialIds(20));
   });
 
   // Omitting page should fall back to page 1 so callers can request the first page with only a type.
@@ -283,6 +283,27 @@ describe('list-items use case', () => {
     expect(result).toEqual(expect.objectContaining({ ok: true }));
     expect(result.data.items.map((item) => item.id)).toEqual([102, 104, 103, 101]);
     expect(result.data.items.map((item) => item.time)).toEqual([80, 60, 40, 20]);
+  });
+
+  // Top feed must preserve Hacker News API ranking order instead of applying local time sorting.
+  it('preserves raw feed order for top items', async () => {
+    const feedIds = [900, 901, 902, 903];
+    const itemsById = new Map([
+      [900, createStoryItem({ id: 900, time: 50 })],
+      [901, createStoryItem({ id: 901, time: 300 })],
+      [902, createStoryItem({ id: 902, time: 120 })],
+      [903, createStoryItem({ id: 903, time: 700 })],
+    ]);
+
+    const api = {
+      getFeedIds: vi.fn(async () => ok(feedIds)),
+      getItem: vi.fn(async (id) => ok(itemsById.get(id))),
+    };
+
+    const result = await runListItems({ api, type: 'top', page: 1, limit: 4 });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.data.items.map((item) => item.id)).toEqual([900, 901, 902, 903]);
   });
 
   // Equal timestamps still need a deterministic fallback so repeated runs stay reproducible.

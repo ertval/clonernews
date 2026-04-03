@@ -67,7 +67,7 @@ describe('Feed Controller', () => {
       // Don't await to catch the loading state call.
       controller.switchTab('top', onStateChange);
 
-      expect(onStateChange).toHaveBeenCalledWith([], true, undefined, true);
+      expect(onStateChange).toHaveBeenCalledWith([], true, undefined, true, false);
     });
 
     it('should pass items to onStateChange on successful fetch', async () => {
@@ -84,7 +84,7 @@ describe('Feed Controller', () => {
       await controller.switchTab('top', onStateChange);
 
       // Should have: loading call, then success call (items, isLoading, error, hasMore)
-      expect(onStateChange).toHaveBeenNthCalledWith(2, mockItems, false, undefined, false);
+      expect(onStateChange).toHaveBeenNthCalledWith(2, mockItems, false, undefined, false, false);
     });
 
     it('should pass error to onStateChange on API failure', async () => {
@@ -102,6 +102,7 @@ describe('Feed Controller', () => {
         false,
         'Failed to fetch feed',
         true,
+        false,
       );
     });
 

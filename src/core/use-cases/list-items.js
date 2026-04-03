@@ -297,9 +297,13 @@ export const createListItemsUseCase = ({ api } = {}) => {
         collectedItems = [...collectedItems, ...batchItemsResult.data];
       }
 
-      // Sorting happens after collection so the final page is always newest-first regardless of fetch order.
-      const sortedItems = collectedItems.toSorted(compareNewestFirst);
-      return ok({ items: sortedItems, hasMore });
+      // Top feed preserves raw API ranking order; other feeds remain newest-first.
+      const shouldSortNewestFirst = type !== 'top';
+      const orderedItems = shouldSortNewestFirst
+        ? collectedItems.toSorted(compareNewestFirst)
+        : collectedItems;
+
+      return ok({ items: orderedItems, hasMore });
     } catch (unexpectedError) {
       // Unexpected exceptions are normalized into Result errors so callers never have to catch here.
       return err(`Failed to list items: ${toErrorMessage(unexpectedError)}`);

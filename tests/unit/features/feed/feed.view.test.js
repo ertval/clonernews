@@ -75,4 +75,82 @@ describe('feed view url safety', () => {
 
     view.unmount();
   });
+
+  it('replaces existing cards on tab switches instead of appending stale results', async () => {
+    const container = document.createElement('section');
+    const loadedCount = document.createElement('span');
+    loadedCount.setAttribute('data-testid', 'feed-loaded-count');
+    loadedCount.textContent = 'Loaded: 0';
+    document.body.append(loadedCount);
+
+    const initialItems = [
+      { id: 101, title: 'Top story', by: 'alice', time: 1 },
+      { id: 102, title: 'Top story 2', by: 'bob', time: 2 },
+    ];
+    const switchedItems = [{ id: 201, title: 'New story', by: 'carol', time: 3 }];
+    const controller = {
+      mount: vi.fn((onStateChange) => {
+        onStateChange(initialItems, false, undefined, true, false);
+      }),
+      switchTab: vi.fn(async (_tabType, onStateChange) => {
+        onStateChange(switchedItems, false, undefined, true, false);
+      }),
+      unmount: vi.fn(),
+      loadMorePage: vi.fn(),
+    };
+
+    const view = createFeedView({ container, controller });
+    view.mount();
+
+    expect(container.querySelector('[data-testid="feed-card-101"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="feed-card-102"]')).not.toBeNull();
+    expect(loadedCount.textContent).toBe('Loaded: 2');
+
+    await view.selectTab('new');
+
+    expect(container.querySelector('[data-testid="feed-card-101"]')).toBeNull();
+    expect(container.querySelector('[data-testid="feed-card-102"]')).toBeNull();
+    expect(container.querySelector('[data-testid="feed-card-201"]')).not.toBeNull();
+    expect(loadedCount.textContent).toBe('Loaded: 1');
+
+    view.unmount();
+    loadedCount.remove();
+  });
+
+  it('increments the loaded counter when appended pages are rendered', () => {
+    const container = document.createElement('section');
+    const loadedCount = document.createElement('span');
+    loadedCount.setAttribute('data-testid', 'feed-loaded-count');
+    loadedCount.textContent = 'Loaded: 0';
+    document.body.append(loadedCount);
+
+    let stateChangeCallback;
+    const controller = {
+      mount: vi.fn((onStateChange) => {
+        stateChangeCallback = onStateChange;
+        onStateChange([{ id: 301, title: 'Page 1', by: 'dave', time: 10 }], false, undefined, true, false);
+      }),
+      switchTab: vi.fn(async () => {}),
+      unmount: vi.fn(),
+      loadMorePage: vi.fn(),
+    };
+
+    const view = createFeedView({ container, controller });
+    view.mount();
+
+    stateChangeCallback(
+      [{ id: 302, title: 'Page 2', by: 'erin', time: 11 }],
+      false,
+      undefined,
+      true,
+      true,
+    );
+
+    expect(container.querySelector('[data-testid="feed-card-301"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="feed-card-302"]')).not.toBeNull();
+    expect(loadedCount.textContent).toBe('Loaded: 2');
+
+    view.unmount();
+    loadedCount.remove();
+  });
 });

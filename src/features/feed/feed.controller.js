@@ -72,7 +72,7 @@ export const createFeedController = ({ listItems } = {}) => {
 
     // Only show loading state for initial page (not for infinite scroll appends).
     if (!isAppending) {
-      onStateChange([], true, undefined, hasMorePages);
+      onStateChange([], true, undefined, hasMorePages, false);
     }
 
     try {
@@ -90,7 +90,7 @@ export const createFeedController = ({ listItems } = {}) => {
 
       if (!result.ok) {
         // On error, keep existing items and show error message (don't clear list).
-        onStateChange(undefined, false, result.error, hasMorePages);
+        onStateChange(undefined, false, result.error, hasMorePages, isAppending);
         isLoading = false;
         return;
       }
@@ -99,7 +99,7 @@ export const createFeedController = ({ listItems } = {}) => {
       hasMorePages = result.data.hasMore;
 
       // Call onStateChange with items, loading state, error, and hasMore flag.
-      onStateChange(result.data.items, false, undefined, hasMorePages);
+      onStateChange(result.data.items, false, undefined, hasMorePages, isAppending);
       isLoading = false;
     } catch (error) {
       // Ignore errors from aborted or stale requests.
@@ -110,7 +110,7 @@ export const createFeedController = ({ listItems } = {}) => {
 
       // Normalize error message for safe display.
       const errorMsg = error instanceof Error ? error.message : 'Failed to load feed.';
-      onStateChange(undefined, false, errorMsg, hasMorePages);
+      onStateChange(undefined, false, errorMsg, hasMorePages, isAppending);
       isLoading = false;
     }
   };
