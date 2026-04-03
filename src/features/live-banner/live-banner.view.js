@@ -31,24 +31,39 @@ const applyHiddenState = ({ element, message, refreshButton, clearButton }) => {
 };
 
 // Visible-state rendering keeps count and elapsed copy formatting centralized for consistency.
-const applyVisibleState = ({ element, message, refreshButton, clearButton }, updateCount, elapsedLabel) => {
+const applyVisibleState = (
+  { element, message, refreshButton, clearButton },
+  {
+    updateCount,
+    elapsedLabel,
+    messageText,
+    showRefresh = true,
+    showClear = true,
+  },
+) => {
   // The banner becomes visible only after the message has a valid actionable count.
   element.hidden = false;
   const normalizedElapsedLabel =
     typeof elapsedLabel === 'string' && elapsedLabel.length > 0 ? elapsedLabel : '0 seconds';
-  setText(
-    message,
-    `Newest information: ${updateCount} update${updateCount === 1 ? '' : 's'} in the last ${normalizedElapsedLabel}`,
-  );
-  // The refresh button becomes actionable only when new updates are present.
-  refreshButton.hidden = false;
-  // The clear button is paired with refresh so users can dismiss pending updates without reloading.
-  clearButton.hidden = false;
+
+  // Explicit messages support post-refresh summaries while preserving count-based copy as the default.
+  if (typeof messageText === 'string' && messageText.length > 0) {
+    setText(message, messageText);
+  } else {
+    setText(
+      message,
+      `Newest information: ${updateCount} update${updateCount === 1 ? '' : 's'} in the last ${normalizedElapsedLabel}`,
+    );
+  }
+
+  // Action visibility is caller-driven so summary states can keep only clear without exposing refresh.
+  refreshButton.hidden = showRefresh !== true;
+  clearButton.hidden = showClear !== true;
 };
 
 /**
  * @param {{ onRefresh?: () => void, onClear?: () => void }} [dependencies]
- * @returns {{ element: HTMLElement, render(state?: { isVisible?: boolean, updateCount?: number, elapsedLabel?: string } | undefined): void, destroy(): void }}
+ * @returns {{ element: HTMLElement, render(state?: { isVisible?: boolean, updateCount?: number, elapsedLabel?: string, messageText?: string, showRefresh?: boolean, showClear?: boolean } | undefined): void, destroy(): void }}
  */
 export const createLiveBannerView = ({ onRefresh = () => {}, onClear = () => {} } = {}) => {
   // The root section marks the feature boundary and acts as the live region announced to assistive tech.
@@ -90,14 +105,40 @@ export const createLiveBannerView = ({ onRefresh = () => {}, onClear = () => {} 
     },
   });
 
+  // Concurrent action clicks are serialized so async shell callbacks cannot race banner state transitions.
+  let isActionPending = false;
+
+  // Both controls share pending-disable behavior so refresh and clear always stay in sync.
+  const setActionsDisabled = (isDisabled) => {
+    refreshButton.disabled = isDisabled;
+    clearButton.disabled = isDisabled;
+  };
+
+  // Action execution is centralized so refresh/clear callbacks share the same reentrancy and cleanup rules.
+  const runAction = async (action) => {
+    if (isActionPending) {
+      return;
+    }
+
+    isActionPending = true;
+    setActionsDisabled(true);
+
+    try {
+      await action();
+    } finally {
+      setActionsDisabled(false);
+      isActionPending = false;
+    }
+  };
+
   // Click handling is injected so the view remains reusable regardless of how refresh is orchestrated later.
   const handleRefreshClick = () => {
-    onRefresh();
+    void runAction(onRefresh);
   };
 
   // Clear is injected so dismissal behavior stays in the controller/app shell layer.
   const handleClearClick = () => {
-    onClear();
+    void runAction(onClear);
   };
 
   // Static assembly happens once so later renders only flip visibility and message text.
@@ -118,17 +159,16 @@ export const createLiveBannerView = ({ onRefresh = () => {}, onClear = () => {} 
     // Rendering accepts simple state so polling and diff semantics stay outside the view boundary.
     render(state) {
       // Invalid or hidden state collapses to the shared hidden rendering contract.
-      if (state?.isVisible !== true || !isPositiveInteger(state?.updateCount)) {
+      const hasExplicitMessage =
+        typeof state?.messageText === 'string' && state.messageText.length > 0;
+
+      if (state?.isVisible !== true || (!hasExplicitMessage && !isPositiveInteger(state?.updateCount))) {
         applyHiddenState({ element, message, refreshButton, clearButton });
         return;
       }
 
       // Valid visible state renders the formatted count and reveals the refresh action.
-      applyVisibleState(
-        { element, message, refreshButton, clearButton },
-        state.updateCount,
-        state.elapsedLabel,
-      );
+      applyVisibleState({ element, message, refreshButton, clearButton }, state);
     },
     // Cleanup removes the button listener so repeated mounts do not accumulate duplicate callbacks.
     destroy() {

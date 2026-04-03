@@ -130,6 +130,14 @@
   transform: translateY(0);
 }
 
+/* Disabled controls indicate in-flight actions and prevent duplicate refresh/clear triggers. */
+.live-banner__refresh:disabled {
+  cursor: wait;
+  opacity: 0.58;
+  transform: none;
+  box-shadow: none;
+}
+
 /* Clear action keeps the same shape while using a slightly quieter fill. */
 .live-banner__refresh--clear {
   background: rgba(255, 255, 255, 0.08);

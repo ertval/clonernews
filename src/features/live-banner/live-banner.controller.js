@@ -61,6 +61,10 @@ const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
 const isOkResult = (value) =>
   value !== null && typeof value === 'object' && 'ok' in value && value.ok === true;
 
+// Summary payload parsing uses integer normalization so malformed callback data cannot break rendering.
+const toNonNegativeInteger = (value, fallback = 0) =>
+  Number.isInteger(value) && value >= 0 ? value : fallback;
+
 // Unexpected thrown values are normalized so refresh callers always receive a Result on failure.
 const toErrorMessage = (value) => {
   if (value instanceof Error && value.message.length > 0) {
@@ -100,6 +104,53 @@ const createVisibleBannerState = (updateCount, elapsedLabel) =>
     updateCount,
     elapsedLabel,
   });
+
+// Summary copy is centralized so post-refresh messaging stays consistent across controller call sites.
+const toRefreshSummaryMessage = ({ movedCount, newCount, updatedCount }) =>
+  `Moved ${movedCount} refreshed post${movedCount === 1 ? '' : 's'} to top (${newCount} new, ${updatedCount} updated).`;
+
+// Refresh summary state keeps clear visible while hiding refresh to avoid accidental duplicate reloads.
+const createRefreshSummaryBannerState = ({ movedCount, newCount, updatedCount }) =>
+  Object.freeze({
+    isVisible: true,
+    updateCount: Math.max(1, movedCount),
+    messageText: toRefreshSummaryMessage({ movedCount, newCount, updatedCount }),
+    showRefresh: false,
+    showClear: true,
+  });
+
+// Refresh callbacks can optionally return count details; missing data falls back to pending update count.
+const toRefreshSummaryCounts = (refreshResult, fallbackMovedCount) => {
+  if (!isOkResult(refreshResult)) {
+    return null;
+  }
+
+  const payload = refreshResult.data;
+
+  if (payload === undefined || payload === null || typeof payload !== 'object') {
+    return {
+      movedCount: toNonNegativeInteger(fallbackMovedCount),
+      newCount: toNonNegativeInteger(fallbackMovedCount),
+      updatedCount: 0,
+    };
+  }
+
+  const movedCount = toNonNegativeInteger(payload.movedCount, toNonNegativeInteger(fallbackMovedCount));
+  const updatedCount = toNonNegativeInteger(payload.updatedCount, 0);
+  const normalizedUpdatedCount = Math.min(updatedCount, movedCount);
+  const derivedNewCount = Math.max(0, movedCount - normalizedUpdatedCount);
+  const newCount = toNonNegativeInteger(payload.newCount, derivedNewCount);
+  const normalizedNewCount = Math.min(newCount, movedCount);
+
+  // Count totals are clamped so the summary sentence always remains internally consistent.
+  const normalizedMovedCount = Math.max(movedCount, normalizedNewCount + normalizedUpdatedCount);
+
+  return {
+    movedCount: normalizedMovedCount,
+    newCount: normalizedNewCount,
+    updatedCount: normalizedUpdatedCount,
+  };
+};
 
 /**
  * @param {LiveBannerControllerDependencies} dependencies
@@ -235,6 +286,7 @@ export const createLiveBannerController = ({
       }
 
       try {
+        const pendingCountBeforeRefresh = pendingUpdateIds.size;
         const refreshResult = await onRefresh();
 
         // Void refresh callbacks are treated as success so shell integrations can stay lightweight.
@@ -242,7 +294,18 @@ export const createLiveBannerController = ({
           // Successful refresh acknowledges every pending update currently surfaced by the banner.
           pendingUpdateIds = new Set();
           pendingSinceMs = null;
-          render(HIDDEN_BANNER_STATE);
+
+          const refreshSummaryCounts = toRefreshSummaryCounts(
+            refreshResult,
+            pendingCountBeforeRefresh,
+          );
+
+          if (refreshSummaryCounts !== null && refreshSummaryCounts.movedCount > 0) {
+            render(createRefreshSummaryBannerState(refreshSummaryCounts));
+          } else {
+            render(HIDDEN_BANNER_STATE);
+          }
+
           return ok(undefined);
         }
 

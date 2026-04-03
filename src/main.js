@@ -322,9 +322,34 @@ export const createApp = ({
           refreshMarkersByFeedType.delete('new');
         }
 
+        const refreshedIds = Array.isArray(refreshSnapshot?.updatedItemIds)
+          ? refreshSnapshot.updatedItemIds
+          : updatedItemIds;
+        const normalizedRefreshedIds = [
+          ...new Set(refreshedIds.filter((itemId) => Number.isInteger(itemId) && itemId > 0)),
+        ];
+        const previousIdsSet = new Set(
+          Array.isArray(refreshSnapshot?.previousItemIds)
+            ? refreshSnapshot.previousItemIds.filter(
+                (itemId) => Number.isInteger(itemId) && itemId > 0,
+              )
+            : [],
+        );
+        const updatedCount = normalizedRefreshedIds.reduce(
+          (runningCount, itemId) => runningCount + (previousIdsSet.has(itemId) ? 1 : 0),
+          0,
+        );
+        const movedCount = normalizedRefreshedIds.length;
+        const newCount = Math.max(0, movedCount - updatedCount);
+
         pendingLiveUpdateItemIds = new Set();
         pendingLiveUpdateSinceMs = null;
-        return ok(undefined);
+
+        return ok({
+          movedCount,
+          newCount,
+          updatedCount,
+        });
       },
       onClear: async () => {
         pendingLiveUpdateItemIds = new Set();
