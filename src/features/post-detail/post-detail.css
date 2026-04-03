@@ -1,6 +1,7 @@
 /* The detail page keeps the app's editorial tone while narrowing the layout for long-form reading. */
 .post-detail {
   width: min(54rem, calc(100% - 2rem));
+  max-width: 100%;
   margin: 0 auto;
   padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(3rem, 8vw, 6rem);
   display: grid;
@@ -26,6 +27,7 @@
   position: relative;
   display: grid;
   gap: 0.9rem;
+  min-width: 0;
   padding: clamp(1.4rem, 3vw, 2.1rem);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -95,6 +97,7 @@
   line-height: 0.98;
   letter-spacing: -0.05em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 /* Status copy sits quietly under the title for loading, empty, and error messaging. */
@@ -102,11 +105,13 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.98rem;
+  overflow-wrap: anywhere;
 }
 
 /* Status row keeps copy and progress signal aligned in one scan line. */
 .post-detail__status-row {
   display: inline-flex;
+  min-width: 0;
   width: fit-content;
   align-items: center;
   gap: 0.52rem;
@@ -176,6 +181,7 @@
   font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -193,8 +199,9 @@
 .post-detail__url {
   display: flex;
   align-items: baseline;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.55rem;
+  min-width: 0;
   padding: 1rem 1.1rem;
 }
 
@@ -219,6 +226,7 @@
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -238,6 +246,7 @@
   color: var(--color-text);
   font-size: 1rem;
   line-height: 1.75;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 

@@ -273,11 +273,19 @@ export const createApp = ({
 
     // The banner button simply reuses the controller refresh contract so the view stays decoupled from shell logic.
     const bannerView = createLiveBannerViewImpl({
-      onRefresh: () => {
-        void bannerController?.refresh();
+      onRefresh: async () => {
+        if (typeof bannerController?.refresh !== 'function') {
+          return ok(undefined);
+        }
+
+        return bannerController.refresh();
       },
-      onClear: () => {
-        void bannerController?.clear();
+      onClear: async () => {
+        if (typeof bannerController?.clear !== 'function') {
+          return ok(undefined);
+        }
+
+        return bannerController.clear();
       },
     });
 
