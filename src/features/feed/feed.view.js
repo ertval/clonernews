@@ -700,6 +700,35 @@ export const createFeedView = ({ container, controller }) => {
     }
   };
 
+  // Live refresh can preload multiple pages, then trim to the exact visible window requested by product UX.
+  const trimRenderedStoriesToCount = (maxCount) => {
+    if (!Number.isInteger(maxCount) || maxCount <= 0) {
+      return;
+    }
+
+    const renderedCards = [
+      ...listContainer.querySelectorAll('[data-testid^="feed-card-"][data-item-id]'),
+    ];
+
+    if (renderedCards.length <= maxCount) {
+      return;
+    }
+
+    const trimmedCards = renderedCards.slice(0, maxCount);
+    const fragment = document.createDocumentFragment();
+    appendChildren(fragment, trimmedCards);
+    listContainer.replaceChildren(fragment);
+
+    const trimmedIds = new Set(
+      trimmedCards
+        .map((card) => Number(card.getAttribute('data-item-id')))
+        .filter((itemId) => Number.isInteger(itemId) && itemId > 0),
+    );
+
+    currentRenderedItemIds = trimmedIds;
+    setLoadedPostsCount(trimmedCards.length);
+  };
+
   /**
    * Handle state changes from controller (items, loading, error, hasMore).
    * For initial page: replaces all items. For appended page: adds to list.
@@ -749,7 +778,8 @@ export const createFeedView = ({ container, controller }) => {
       );
 
       // Only previously rendered story cards should trigger append behavior; skeletons and errors should be replaced.
-      const hasRenderedStories = listContainer.querySelector('[data-item-id]') !== null;
+      const hasRenderedStories =
+        listContainer.querySelector('[data-testid^="feed-card-"][data-item-id]') !== null;
       const shouldAppend = isAppending === true || (isAppending === undefined && hasRenderedStories);
       const refreshMarkerByItemId = shouldRenderRefreshMarkers
         ? toRefreshMarkerByItemId(itemsForRender, refreshUpdatedItemIds, previousRefreshBaseItemIds)
@@ -784,7 +814,7 @@ export const createFeedView = ({ container, controller }) => {
 
     // Update observer based on hasMore: disconnect if no more pages to load.
     if (!hasMorePages) {
-      if (listContainer.querySelector('[data-item-id]') !== null) {
+      if (listContainer.querySelector('[data-testid^="feed-card-"][data-item-id]') !== null) {
         renderEndOfFeedCard(listContainer);
       }
       disconnectObserver();
@@ -846,6 +876,8 @@ export const createFeedView = ({ container, controller }) => {
           loadAttempts += 1;
           await controller.loadMorePage(onStateChange);
         }
+
+        trimRenderedStoriesToCount(targetRenderedCount);
       }
     } finally {
       pendingTabType = null;
@@ -909,7 +941,8 @@ export const createFeedView = ({ container, controller }) => {
         continue;
       }
 
-      const hasRenderedStories = listContainer.querySelector('[data-item-id]') !== null;
+      const hasRenderedStories =
+        listContainer.querySelector('[data-testid^="feed-card-"][data-item-id]') !== null;
 
       if (!hasRenderedStories) {
         continue;

@@ -269,6 +269,7 @@ describe('feed view url safety', () => {
 
     // 5 refreshed + 20 baseline requires one extra page load from the initial 20 items.
     expect(controller.loadMorePage).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll('[data-testid^="feed-card-"][data-item-id]')).toHaveLength(25);
 
     view.unmount();
   });
