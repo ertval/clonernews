@@ -25,6 +25,7 @@ const FEED_ROUTE_HASH = '#/feed/top';
 export const POST_DETAIL_TEST_IDS = Object.freeze({
   root: 'post-detail-view',
   backButton: 'post-detail-back',
+  scrollTopButton: 'post-detail-scroll-top-button',
   title: 'post-detail-title',
   status: 'post-detail-status',
   loadingIndicator: 'post-detail-loading-indicator',
@@ -110,11 +111,44 @@ export const createPostDetailView = ({ onBack } = {}) => {
     window.location.hash = FEED_ROUTE_HASH;
   };
 
+  // Scroll-to-top behavior mirrors feed ergonomics so long detail pages remain easy to navigate.
+  const scrollViewportToTop = () => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const isJsDomEnvironment =
+      typeof window.navigator !== 'undefined' &&
+      typeof window.navigator.userAgent === 'string' &&
+      window.navigator.userAgent.toLowerCase().includes('jsdom');
+
+    if (!isJsDomEnvironment && typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      } catch {
+        // Browsers that reject object-form scroll options still receive the fallback below.
+      }
+    }
+
+    if (document.documentElement) {
+      document.documentElement.scrollTop = 0;
+    }
+
+    if (document.body) {
+      document.body.scrollTop = 0;
+    }
+  };
+
   // A single delegated click handler keeps interaction cleanup simple and aligns with the repo's DOM rules.
   const handleRootClick = (event) => {
     const clickTarget = event.target;
 
     if (!(clickTarget instanceof Element)) {
+      return;
+    }
+
+    if (clickTarget.closest(`[data-testid="${POST_DETAIL_TEST_IDS.scrollTopButton}"]`)) {
+      scrollViewportToTop();
       return;
     }
 
@@ -243,12 +277,24 @@ export const createPostDetailView = ({ onBack } = {}) => {
   // The poll subview is created once so poll route changes can reuse one mounted feature boundary.
   const pollView = createPollView();
 
+  // Floating action keeps long detail pages consistent with feed-page top navigation affordances.
+  const scrollTopButton = createElement('button', {
+    className: 'post-detail__scroll-top-button',
+    text: 'Top',
+    attributes: {
+      type: 'button',
+      'data-testid': POST_DETAIL_TEST_IDS.scrollTopButton,
+      'aria-label': 'Back to top',
+      title: 'Back to top',
+    },
+  });
+
   // Static assembly happens once so later renders only update text and visibility instead of rebuilding nodes.
   urlSection.append(urlLabel, urlLink);
   textSection.append(textBody);
   statusRow.append(status, loadingIndicator);
   header.append(backButton, title, statusRow, metadata);
-  element.append(header, urlSection, textSection, pollView.element, commentsView.element);
+  element.append(header, urlSection, textSection, pollView.element, commentsView.element, scrollTopButton);
   element.addEventListener('click', handleRootClick);
 
   // The initial skeleton hides optional content until a success state provides real values.

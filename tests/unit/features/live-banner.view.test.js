@@ -61,6 +61,28 @@ describe('live-banner view', () => {
     view.destroy();
   });
 
+  it('renders an explicit summary message with a clear-only action state', () => {
+    // Post-refresh summaries should keep banner styling while hiding refresh until the user clears the popup.
+    const view = createLiveBannerView();
+
+    view.render({
+      isVisible: true,
+      messageText: 'Moved 1 refreshed post to top (0 new, 1 updated).',
+      showRefresh: false,
+      showClear: true,
+    });
+
+    const message = getByTestId(view.element, LIVE_BANNER_TEST_IDS.message);
+    const refreshButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.refreshButton);
+    const clearButton = getByTestId(view.element, LIVE_BANNER_TEST_IDS.clearButton);
+
+    expect(message?.textContent).toBe('Moved 1 refreshed post to top (0 new, 1 updated).');
+    expect(refreshButton?.hidden).toBe(true);
+    expect(clearButton?.hidden).toBe(false);
+
+    view.destroy();
+  });
+
   it('calls onRefresh when the refresh control is clicked', () => {
     // Refresh remains an injected callback so the view stays decoupled from feed and app-shell logic.
     const onRefresh = vi.fn();

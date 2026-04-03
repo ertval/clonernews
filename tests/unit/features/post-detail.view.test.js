@@ -100,6 +100,23 @@ describe('post-detail view', () => {
     view.destroy();
   });
 
+  it('renders a floating top button that resets scroll positions', () => {
+    // Detail views should expose the same top-navigation affordance as feed pages.
+    const view = createPostDetailView();
+    const topButton = getByTestId(view.element, POST_DETAIL_TEST_IDS.scrollTopButton);
+
+    document.documentElement.scrollTop = 520;
+    document.body.scrollTop = 520;
+
+    topButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(topButton).not.toBeNull();
+    expect(document.documentElement.scrollTop).toBe(0);
+    expect(document.body.scrollTop).toBe(0);
+
+    view.destroy();
+  });
+
   it('renders a story success state with a safe link and sanitized HTML text', () => {
     // Story rendering should keep plain fields on text sinks while sanitizing only the API text field.
     const view = createPostDetailView();

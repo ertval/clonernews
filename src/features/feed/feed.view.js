@@ -19,8 +19,9 @@ import { formatRelativeTime } from '../../shared/time-format.js';
  * @typedef {Object} FeedView
  * @property {() => void} mount
  * @property {() => void} unmount
- * @property {(tabType: string, options?: { isLiveRefresh?: boolean, updatedItemIds?: readonly number[], previousItemIds?: readonly number[], isMarkerReplay?: boolean }) => Promise<{ updatedItemIds: readonly number[], previousItemIds: readonly number[] } | undefined>} selectTab
- * @property {(updatedItemIds?: readonly number[]) => Promise<{ updatedItemIds: readonly number[], previousItemIds: readonly number[] } | undefined>} refreshActiveTab
+ * @property {(tabType: string) => Promise<void>} selectTab
+ * @property {(updatedItemIds?: readonly number[], options?: { isMarkerReplay?: boolean }) => Promise<{ updatedItemIds: readonly number[] }>} applyRefreshMarkers
+ * @property {() => void} clearRefreshMarkers
  */
 
 const FEED_TYPES = Object.freeze([
@@ -35,8 +36,6 @@ const FEED_TYPES = Object.freeze([
 const FEED_TYPE_LABELS = Object.freeze(
   Object.fromEntries(FEED_TYPES.map((feedType) => [feedType.id, feedType.label])),
 );
-const DEFAULT_REFRESH_BASE_LOAD_COUNT = 20;
-const MAX_REFRESH_LOAD_ATTEMPTS = 12;
 
 const TAB_TEST_IDS_BY_FEED_TYPE = Object.freeze({
   top: 'feed-tab-top',
@@ -78,9 +77,9 @@ const toTabTestId = (feedTypeId) => TAB_TEST_IDS_BY_FEED_TYPE[feedTypeId] ?? `ta
 const toFeedLabel = (feedTypeId) => FEED_TYPE_LABELS[feedTypeId] ?? 'Feed';
 const toValidItemId = (value) => (Number.isInteger(value) && value > 0 ? value : null);
 
-const toRefreshMarkerByItemId = (items, updatedItemIds, previousRefreshBaseItemIds) => {
-  // Marker rendering is only meaningful when a refresh context exists for the active New tab.
-  if (updatedItemIds.size === 0 && previousRefreshBaseItemIds.size === 0) {
+const toRefreshMarkerByItemId = (items, updatedItemIds) => {
+  // Marker rendering is only meaningful when refreshed IDs are available for the current feed view.
+  if (updatedItemIds.size === 0) {
     return new Map();
   }
 
@@ -93,39 +92,17 @@ const toRefreshMarkerByItemId = (items, updatedItemIds, previousRefreshBaseItemI
       continue;
     }
 
-    // Every rendered card gets a marker so users can distinguish refreshed and unchanged rows at a glance.
-    const markerKind = updatedItemIds.has(itemId)
-      ? previousRefreshBaseItemIds.has(itemId)
-        ? 'updated'
-        : 'new'
-      : 'unchanged';
+    // Only refreshed IDs receive a badge marker.
+    const markerKind = updatedItemIds.has(itemId) ? 'updated' : undefined;
+
+    if (markerKind === undefined) {
+      continue;
+    }
 
     markerByItemId.set(itemId, markerKind);
   }
 
   return markerByItemId;
-};
-
-const toItemsWithRefreshPriority = (items, updatedItemIds) => {
-  // Refresh highlighting is more actionable when changed ids are surfaced before unchanged cards.
-  if (updatedItemIds.size === 0) {
-    return items;
-  }
-
-  const prioritizedItems = [];
-  const remainingItems = [];
-
-  for (const item of items) {
-    const itemId = toValidItemId(item?.id);
-
-    if (itemId !== null && updatedItemIds.has(itemId)) {
-      prioritizedItems.push(item);
-    } else {
-      remainingItems.push(item);
-    }
-  }
-
-  return [...prioritizedItems, ...remainingItems];
 };
 
 /**
@@ -226,23 +203,13 @@ const createStoryCard = (item, refreshMarkerKind, shouldAnimateRefreshHighlight 
     },
   });
 
-  if (shouldAnimateRefreshHighlight && (refreshMarkerKind === 'new' || refreshMarkerKind === 'updated')) {
+  if (shouldAnimateRefreshHighlight && refreshMarkerKind === 'updated') {
     card.classList.add('feed-card--refresh-highlight');
   }
 
-  if (
-    refreshMarkerKind === 'new' ||
-    refreshMarkerKind === 'updated' ||
-    refreshMarkerKind === 'unchanged'
-  ) {
-    const badgeText =
-      refreshMarkerKind === 'new' ? '+' : refreshMarkerKind === 'updated' ? '~' : '=';
-    const badgeLabel =
-      refreshMarkerKind === 'new'
-        ? 'New post since last refresh'
-        : refreshMarkerKind === 'updated'
-          ? 'Updated post since last refresh'
-          : 'Unchanged post since last refresh';
+  if (refreshMarkerKind === 'updated') {
+    const badgeText = '~';
+    const badgeLabel = 'Refreshed post since last refresh';
 
     // Right-side status badge makes refresh impact scannable without changing card hierarchy.
     card.append(
@@ -609,7 +576,6 @@ export const createFeedView = ({ container, controller }) => {
   let shouldAnimateRefreshHighlights = false;
   let loadedPostsCount = 0;
   let currentRenderedItemIds = new Set();
-  let previousRefreshBaseItemIds = new Set();
   let refreshUpdatedItemIds = new Set();
 
   // Counter updates are scoped to this mounted view so switching routes or refresh resets naturally.
@@ -656,8 +622,45 @@ export const createFeedView = ({ container, controller }) => {
 
   // Reset helper keeps every non-refresh navigation path free of stale marker state.
   const resetRefreshVisualState = () => {
-    previousRefreshBaseItemIds = new Set();
     refreshUpdatedItemIds = new Set();
+    shouldAnimateRefreshHighlights = false;
+  };
+
+  // Badge rendering updates existing cards in place so refresh clicks do not trigger data refetch.
+  const syncRenderedRefreshMarkers = () => {
+    const renderedCards = [
+      ...listContainer.querySelectorAll('[data-testid^="feed-card-"][data-item-id]'),
+    ];
+
+    for (const card of renderedCards) {
+      card.classList.remove('feed-card--refresh-highlight');
+      card.querySelectorAll('.feed-card__refresh-marker').forEach((marker) => {
+        marker.remove();
+      });
+
+      const itemId = Number(card.getAttribute('data-item-id'));
+
+      if (!Number.isInteger(itemId) || !refreshUpdatedItemIds.has(itemId)) {
+        continue;
+      }
+
+      if (shouldAnimateRefreshHighlights) {
+        card.classList.add('feed-card--refresh-highlight');
+      }
+
+      card.append(
+        createElement('span', {
+          className: 'feed-card__refresh-marker feed-card__refresh-marker--updated',
+          text: '~',
+          attributes: {
+            'data-testid': `feed-card-refresh-marker-${itemId}`,
+            'aria-label': 'Refreshed post since last refresh',
+            title: 'Refreshed post since last refresh',
+          },
+        }),
+      );
+    }
+
     shouldAnimateRefreshHighlights = false;
   };
 
@@ -700,35 +703,6 @@ export const createFeedView = ({ container, controller }) => {
     }
   };
 
-  // Live refresh can preload multiple pages, then trim to the exact visible window requested by product UX.
-  const trimRenderedStoriesToCount = (maxCount) => {
-    if (!Number.isInteger(maxCount) || maxCount <= 0) {
-      return;
-    }
-
-    const renderedCards = [
-      ...listContainer.querySelectorAll('[data-testid^="feed-card-"][data-item-id]'),
-    ];
-
-    if (renderedCards.length <= maxCount) {
-      return;
-    }
-
-    const trimmedCards = renderedCards.slice(0, maxCount);
-    const fragment = document.createDocumentFragment();
-    appendChildren(fragment, trimmedCards);
-    listContainer.replaceChildren(fragment);
-
-    const trimmedIds = new Set(
-      trimmedCards
-        .map((card) => Number(card.getAttribute('data-item-id')))
-        .filter((itemId) => Number.isInteger(itemId) && itemId > 0),
-    );
-
-    currentRenderedItemIds = trimmedIds;
-    setLoadedPostsCount(trimmedCards.length);
-  };
-
   /**
    * Handle state changes from controller (items, loading, error, hasMore).
    * For initial page: replaces all items. For appended page: adds to list.
@@ -766,11 +740,8 @@ export const createFeedView = ({ container, controller }) => {
 
     // Items present: render or append them.
     if (Array.isArray(items)) {
-      const shouldRenderRefreshMarkers =
-        activeTabType === 'new' && (refreshUpdatedItemIds.size > 0 || previousRefreshBaseItemIds.size > 0);
-      const itemsForRender = shouldRenderRefreshMarkers
-        ? toItemsWithRefreshPriority(items, refreshUpdatedItemIds)
-        : items;
+      const shouldRenderRefreshMarkers = refreshUpdatedItemIds.size > 0;
+      const itemsForRender = items;
       const itemIds = new Set(
         itemsForRender
           .map((item) => toValidItemId(item?.id))
@@ -782,7 +753,7 @@ export const createFeedView = ({ container, controller }) => {
         listContainer.querySelector('[data-testid^="feed-card-"][data-item-id]') !== null;
       const shouldAppend = isAppending === true || (isAppending === undefined && hasRenderedStories);
       const refreshMarkerByItemId = shouldRenderRefreshMarkers
-        ? toRefreshMarkerByItemId(itemsForRender, refreshUpdatedItemIds, previousRefreshBaseItemIds)
+        ? toRefreshMarkerByItemId(itemsForRender, refreshUpdatedItemIds)
         : new Map();
 
       clearEndOfFeedCard(listContainer);
@@ -832,29 +803,12 @@ export const createFeedView = ({ container, controller }) => {
    */
   const handleTabClick = async (
     tabType,
-    {
-      isLiveRefresh = false,
-      updatedItemIds = [],
-      previousItemIds = [],
-      isMarkerReplay = false,
-    } = {},
   ) => {
     scrollViewportToTop();
     loadingTabType = tabType;
     pendingTabType = tabType;
 
-    if (isLiveRefresh) {
-      previousRefreshBaseItemIds =
-        previousItemIds.length > 0
-          ? new Set(previousItemIds)
-          : new Set(currentRenderedItemIds);
-      refreshUpdatedItemIds = new Set(
-        updatedItemIds.map((itemId) => toValidItemId(itemId)).filter((itemId) => itemId !== null),
-      );
-      shouldAnimateRefreshHighlights = !isMarkerReplay;
-    } else {
-      resetRefreshVisualState();
-    }
+    resetRefreshVisualState();
 
     setLoadedPostsCount(0);
     syncTabVisualState();
@@ -862,36 +816,29 @@ export const createFeedView = ({ container, controller }) => {
     try {
       await controller.switchTab(tabType, onStateChange);
       activeTabType = tabType;
-
-      // Live refresh on New preloads only a bounded window: refreshed IDs plus the default feed slice.
-      if (isLiveRefresh && tabType === 'new' && refreshUpdatedItemIds.size > 0) {
-        let loadAttempts = 0;
-        const targetRenderedCount = refreshUpdatedItemIds.size + DEFAULT_REFRESH_BASE_LOAD_COUNT;
-
-        while (
-          currentRenderedItemIds.size < targetRenderedCount &&
-          hasMorePages &&
-          loadAttempts < MAX_REFRESH_LOAD_ATTEMPTS
-        ) {
-          loadAttempts += 1;
-          await controller.loadMorePage(onStateChange);
-        }
-
-        trimRenderedStoriesToCount(targetRenderedCount);
-      }
     } finally {
       pendingTabType = null;
       syncTabVisualState();
     }
+  };
 
-    if (!isLiveRefresh) {
-      return undefined;
-    }
+  // Refresh markers apply to already-rendered cards and persist for later renders in the same tab.
+  const applyRefreshMarkers = async (updatedItemIds = [], { isMarkerReplay = false } = {}) => {
+    refreshUpdatedItemIds = new Set(
+      updatedItemIds.map((itemId) => toValidItemId(itemId)).filter((itemId) => itemId !== null),
+    );
+    shouldAnimateRefreshHighlights = !isMarkerReplay;
+    syncRenderedRefreshMarkers();
 
     return {
       updatedItemIds: [...refreshUpdatedItemIds],
-      previousItemIds: [...previousRefreshBaseItemIds],
     };
+  };
+
+  // Clear removes every marker from the active feed view.
+  const clearRefreshMarkers = () => {
+    resetRefreshVisualState();
+    syncRenderedRefreshMarkers();
   };
 
   /**
@@ -1038,8 +985,8 @@ export const createFeedView = ({ container, controller }) => {
     mount,
     unmount,
     selectTab: handleTabClick,
-    refreshActiveTab: async (updatedItemIds = []) =>
-      handleTabClick(activeTabType, { isLiveRefresh: true, updatedItemIds }),
+    applyRefreshMarkers,
+    clearRefreshMarkers,
   };
 };
 

@@ -154,31 +154,19 @@ describe('feed view url safety', () => {
     loadedCount.remove();
   });
 
-  it('renders right-side refresh markers for New feed cards after live refresh', async () => {
+  it('renders right-side refresh markers only for refreshed posts', async () => {
     const container = document.createElement('section');
-    const initialNewItems = [
+    const newItems = [
       { id: 501, title: 'Old post', by: 'alice', time: 20 },
       { id: 502, title: 'Will update', by: 'bob', time: 21 },
-    ];
-    const refreshedNewItems = [
-      { id: 501, title: 'Old post', by: 'alice', time: 20 },
       { id: 503, title: 'Brand new post', by: 'carol', time: 22 },
-      { id: 502, title: 'Will update', by: 'bob', time: 23 },
     ];
-    let switchCallCount = 0;
     const controller = {
       mount: vi.fn((onStateChange) => {
         onStateChange([], false, undefined, true, false);
       }),
       switchTab: vi.fn(async (_tabType, onStateChange) => {
-        switchCallCount += 1;
-
-        if (switchCallCount === 1) {
-          onStateChange(initialNewItems, false, undefined, true, false);
-          return;
-        }
-
-        onStateChange(refreshedNewItems, false, undefined, true, false);
+        onStateChange(newItems, false, undefined, true, false);
       }),
       unmount: vi.fn(),
       loadMorePage: vi.fn(),
@@ -188,19 +176,19 @@ describe('feed view url safety', () => {
     view.mount();
 
     await view.selectTab('new');
-    await view.refreshActiveTab([502, 503]);
+    await view.applyRefreshMarkers([502, 503]);
 
     const updatedMarker = getByTestId(container, 'feed-card-refresh-marker-502');
-    const newMarker = getByTestId(container, 'feed-card-refresh-marker-503');
-    const unchangedMarker = getByTestId(container, 'feed-card-refresh-marker-501');
+    const alsoUpdatedMarker = getByTestId(container, 'feed-card-refresh-marker-503');
+    const untouchedMarker = getByTestId(container, 'feed-card-refresh-marker-501');
     const orderedCardIds = [...container.querySelectorAll('[data-testid^="feed-card-"][data-item-id]')].map((card) =>
       Number(card.getAttribute('data-item-id')),
     );
 
     expect(updatedMarker?.classList.contains('feed-card__refresh-marker--updated')).toBe(true);
-    expect(newMarker?.classList.contains('feed-card__refresh-marker--new')).toBe(true);
-    expect(unchangedMarker?.classList.contains('feed-card__refresh-marker--unchanged')).toBe(true);
-    expect(orderedCardIds.slice(0, 2)).toEqual([503, 502]);
+    expect(alsoUpdatedMarker?.classList.contains('feed-card__refresh-marker--updated')).toBe(true);
+    expect(untouchedMarker).toBeNull();
+    expect(orderedCardIds).toEqual([501, 502, 503]);
 
     view.unmount();
   });
@@ -233,31 +221,22 @@ describe('feed view url safety', () => {
     view.unmount();
   });
 
-  it('bounds live-refresh preloading to refreshed ids plus default feed window', async () => {
+  it('clears applied refresh markers when clearRefreshMarkers is called', async () => {
     const container = document.createElement('section');
-    const firstPage = Array.from({ length: 20 }, (_, index) => ({
-      id: index + 1,
-      title: `Story ${index + 1}`,
-      by: 'alice',
-      time: index + 1,
-    }));
-    const secondPage = Array.from({ length: 20 }, (_, index) => ({
-      id: index + 21,
-      title: `Story ${index + 21}`,
-      by: 'bob',
-      time: index + 21,
-    }));
+    const cards = [
+      { id: 1, title: 'Story 1', by: 'alice', time: 1 },
+      { id: 2, title: 'Story 2', by: 'bob', time: 2 },
+      { id: 3, title: 'Story 3', by: 'carol', time: 3 },
+    ];
 
     const controller = {
       mount: vi.fn((onStateChange) => {
         onStateChange([], false, undefined, true, false);
       }),
       switchTab: vi.fn(async (_tabType, onStateChange) => {
-        onStateChange(firstPage, false, undefined, true, false);
+        onStateChange(cards, false, undefined, true, false);
       }),
-      loadMorePage: vi.fn(async (onStateChange) => {
-        onStateChange(secondPage, false, undefined, true, true);
-      }),
+      loadMorePage: vi.fn(),
       unmount: vi.fn(),
     };
 
@@ -265,11 +244,15 @@ describe('feed view url safety', () => {
     view.mount();
 
     await view.selectTab('new');
-    await view.refreshActiveTab([1, 2, 3, 4, 5]);
+    await view.applyRefreshMarkers([2, 3]);
 
-    // 5 refreshed + 20 baseline requires one extra page load from the initial 20 items.
-    expect(controller.loadMorePage).toHaveBeenCalledTimes(1);
-    expect(container.querySelectorAll('[data-testid^="feed-card-"][data-item-id]')).toHaveLength(25);
+    expect(getByTestId(container, 'feed-card-refresh-marker-2')).not.toBeNull();
+    expect(getByTestId(container, 'feed-card-refresh-marker-3')).not.toBeNull();
+
+    view.clearRefreshMarkers();
+
+    expect(getByTestId(container, 'feed-card-refresh-marker-2')).toBeNull();
+    expect(getByTestId(container, 'feed-card-refresh-marker-3')).toBeNull();
 
     view.unmount();
   });

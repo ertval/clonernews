@@ -29,6 +29,18 @@ const expectVisibleBannerState = (renderSpy, updateCount) => {
   );
 };
 
+// Summary assertions pin the copy contract shown after refresh acknowledges pending updates.
+const expectSummaryBannerState = (renderSpy, messageText) => {
+  expect(renderSpy).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      isVisible: true,
+      messageText,
+      showRefresh: false,
+      showClear: true,
+    }),
+  );
+};
+
 // Poll payload helper mirrors the TA-4 shape so controller tests stay compatible with the core contract.
 const createPollPayload = ({
   newIds = [],
@@ -210,11 +222,17 @@ describe('live-banner controller', () => {
     controller.unmount();
   });
 
-  it('resets the banner after refresh completes', async () => {
-    // Refresh should clear the visible update count so the same diff is not presented as still pending.
+  it('renders a refresh summary message after refresh completes', async () => {
+    // Refresh should acknowledge pending updates with explicit moved/new/updated counts.
     const pollUpdatesHarness = createPollUpdatesHarness();
     const view = createViewHarness();
-    const onRefresh = vi.fn(async () => ok(undefined));
+    const onRefresh = vi.fn(async () =>
+      ok({
+        movedCount: 2,
+        newCount: 0,
+        updatedCount: 2,
+      }),
+    );
     const controller = createLiveBannerController({
       pollUpdates: pollUpdatesHarness.pollUpdates,
       view,
@@ -236,7 +254,7 @@ describe('live-banner controller', () => {
     await controller.refresh();
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
-    expect(view.render).toHaveBeenLastCalledWith(createHiddenBannerState());
+    expectSummaryBannerState(view.render, 'Moved 2 refreshed posts to top (0 new, 2 updated).');
 
     controller.unmount();
   });

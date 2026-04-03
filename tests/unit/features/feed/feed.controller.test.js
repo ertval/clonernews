@@ -180,16 +180,11 @@ describe('Feed Controller', () => {
       expect(mockListItems).toHaveBeenCalledTimes(3);
     });
 
-    it('falls back to top feed when poll feed returns no items', async () => {
-      mockListItems
-        .mockResolvedValueOnce({
-          ok: true,
-          data: { items: [], hasMore: false },
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          data: { items: [{ id: 77, title: 'Top fallback' }], hasMore: true },
-        });
+    it('keeps poll feed results even when the first page is empty', async () => {
+      mockListItems.mockResolvedValueOnce({
+        ok: true,
+        data: { items: [], hasMore: false },
+      });
 
       const onStateChange = vi.fn();
       await controller.switchTab('poll', onStateChange);
@@ -199,56 +194,52 @@ describe('Feed Controller', () => {
         page: 1,
         limit: 20,
       });
-      expect(mockListItems).toHaveBeenNthCalledWith(2, {
-        type: 'top',
-        page: 1,
-        limit: 20,
-      });
       expect(onStateChange).toHaveBeenNthCalledWith(
         2,
-        [{ id: 77, title: 'Top fallback' }],
+        [],
         false,
         undefined,
-        true,
+        false,
         false,
       );
     });
 
-    it('falls back to top feed when poll feed exceeds max wait', async () => {
+    it('does not switch to top feed when poll requests resolve slowly', async () => {
       vi.useFakeTimers();
 
       try {
-        mockListItems
-          .mockImplementationOnce(
-            () =>
-              new Promise(() => {
-                // Intentionally unresolved to trigger timeout fallback.
-              }),
-          )
-          .mockResolvedValueOnce({
-            ok: true,
-            data: { items: [{ id: 88, title: 'Top timeout fallback' }], hasMore: true },
-          });
+        mockListItems.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              setTimeout(() => {
+                resolve({
+                  ok: true,
+                  data: { items: [{ id: 88, title: 'Slow poll result' }], hasMore: true },
+                });
+              }, 6_000);
+            }),
+        );
 
         const onStateChange = vi.fn();
         const switchPromise = controller.switchTab('poll', onStateChange);
 
-        await vi.advanceTimersByTimeAsync(5_000);
+        await vi.advanceTimersByTimeAsync(6_000);
         await switchPromise;
 
+        expect(mockListItems).toHaveBeenCalledTimes(1);
         expect(mockListItems).toHaveBeenNthCalledWith(1, {
           type: 'poll',
           page: 1,
           limit: 20,
         });
-        expect(mockListItems).toHaveBeenNthCalledWith(2, {
+        expect(mockListItems).not.toHaveBeenCalledWith({
           type: 'top',
           page: 1,
           limit: 20,
         });
         expect(onStateChange).toHaveBeenNthCalledWith(
           2,
-          [{ id: 88, title: 'Top timeout fallback' }],
+          [{ id: 88, title: 'Slow poll result' }],
           false,
           undefined,
           true,
