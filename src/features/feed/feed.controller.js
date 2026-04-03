@@ -187,4 +187,3 @@ export const createFeedController = ({ listItems } = {}) => {
   };
 };
 
-export default createFeedController;

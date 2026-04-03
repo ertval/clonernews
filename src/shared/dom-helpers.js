@@ -36,9 +36,6 @@ export const createElement = (tagName, options = {}) => {
   return element;
 };
 
-// Text nodes are created explicitly so callers never need to reach for innerHTML.
-export const createText = (value) => document.createTextNode(String(value));
-
 // This helper keeps the mutation surface small by returning the element after updating text.
 export const setText = (element, value) => {
   element.textContent = String(value);
@@ -68,12 +65,6 @@ export const clearElement = (element) => {
 
 // Lookup stays in one helper so shell modules avoid direct document access.
 export const getElementById = (id, target = document) => target.getElementById(id);
-
-// First-child lookup is wrapped so shell modules can avoid reading DOM properties directly.
-export const getFirstElementChild = (element) => element?.firstElementChild ?? null;
-
-// Clone behavior is centralized so callers avoid direct Node-type checks.
-export const cloneDomNode = (node) => (node instanceof Node ? node.cloneNode(true) : null);
 
 // Element guards are wrapped so non-view modules avoid direct HTMLElement references.
 export const isHtmlElement = (value) => value instanceof HTMLElement;

@@ -238,17 +238,8 @@ export const createCommentsTreeView = () => {
     },
   });
 
-  // A root-level delegated click handler keeps future interaction ownership on the section boundary.
-  const handleRootClick = (event) => {
-    // Non-element targets are ignored so future delegated logic has one defensive entry point.
-    if (!(event.target instanceof Element)) {
-      return;
-    }
-  };
-
   // Static assembly happens once so later renders only swap list content and visibility.
   element.append(heading, list);
-  element.addEventListener('click', handleRootClick);
 
   // The comments feature starts hidden because post-detail may render states without discussions.
   setVisibility(element, false);
@@ -287,9 +278,7 @@ export const createCommentsTreeView = () => {
       clearElement(list);
       setVisibility(element, false);
     },
-    // Cleanup removes the delegated root listener so future unmounting stays leak-free.
-    destroy() {
-      element.removeEventListener('click', handleRootClick);
-    },
+    // Cleanup stays a no-op because this view no longer owns event listeners.
+    destroy() {},
   };
 };

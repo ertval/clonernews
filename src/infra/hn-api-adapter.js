@@ -475,4 +475,3 @@ export const createHnApiAdapter = (options = {}) => {
   });
 };
 
-export default createHnApiAdapter;

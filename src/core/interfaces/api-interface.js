@@ -34,5 +34,3 @@
  * @property {GetUpdates} getUpdates
  */
 
-// Method-name metadata is exported so adapter conformance checks can stay declarative.
-export const API_METHOD_NAMES = Object.freeze(['getItem', 'getFeedIds', 'getUpdates']);

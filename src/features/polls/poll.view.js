@@ -239,18 +239,10 @@ export const createPollView = () => {
     },
   });
 
-  // A root-level delegated handler preserves the same cleanup pattern used by other child views.
-  const handleRootClick = (event) => {
-    if (!(event.target instanceof Element)) {
-      return;
-    }
-  };
-
   // Static assembly happens once so render only needs to update content and visibility.
   textSection.append(textBody);
   header.append(title, metadata, totalVotes);
   element.append(header, textSection, optionsList);
-  element.addEventListener('click', handleRootClick);
 
   // The view starts hidden because post-detail can mount it before the route resolves to a poll.
   setVisibility(element, false);
@@ -308,11 +300,8 @@ export const createPollView = () => {
       reset();
       setVisibility(element, false);
     },
-    // Cleanup removes the delegated listener so unmounting stays leak-free.
-    destroy() {
-      element.removeEventListener('click', handleRootClick);
-    },
+    // Cleanup stays a no-op because this view no longer owns event listeners.
+    destroy() {},
   };
 };
 
-export default createPollView;

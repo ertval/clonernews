@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 // DOM helper tests stay in jsdom because they exercise safe browser sink behavior directly.
-// Public API under test: createElement, createText, appendChildren, setText, and clearElement.
+// Public API under test: createElement, appendChildren, setText, and clearElement.
 // Constraints: tests verify safe DOM sinks and do not use unsafe HTML insertion APIs.
 import { describe, expect, it } from 'vitest';
 
@@ -9,7 +9,6 @@ import {
   appendChildren,
   clearElement,
   createElement,
-  createText,
   setText,
 } from '../../../src/shared/dom-helpers.js';
 
@@ -41,7 +40,7 @@ describe('dom helpers', () => {
     const span = document.createElement('span');
     span.textContent = 'World';
 
-    appendChildren(element, ['Hello ', createText('there '), span]);
+    appendChildren(element, ['Hello ', 'there ', span]);
 
     expect(element.textContent).toBe('Hello there World');
 

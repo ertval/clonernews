@@ -55,7 +55,6 @@ clonernews/
 │   ├── infra/                  # Infrastructure adapters — I/O lives here
 │   │   ├── hn-api-adapter.js   # fetch-based HN REST calls               [Dev 1]
 │   │   ├── cache-adapter.js    # In-memory Map cache with TTL             [Dev 3]
-│   │   └── throttle.js         # Generic throttle/debounce utilities      [Dev 3]
 │   │
 │   ├── features/
 │   │   ├── feed/               # Main feed — tabs, list, pagination       [Dev 2]
@@ -81,8 +80,7 @@ clonernews/
 │   ├── shared/                 # Cross-feature UI primitives              [Dev 2]
 │   │   ├── router.js           # Hash-based SPA router
 │   │   ├── dom-helpers.js      # Safe DOM sink wrappers (createElement etc.)
-│   │   ├── time-format.js      # Temporal-based "X minutes ago" formatter
-│   │   └── signals.js          # Lightweight reactive signal primitives
+│   │   └── time-format.js      # Temporal-based "X minutes ago" formatter
 │   │
 │   └── styles/                 # Global design tokens & animations        [Dev 2]
 │       ├── reset.css
@@ -127,13 +125,13 @@ clonernews/
 **Owner:** Dev 2
 **Scope:** `src/shared/`, `src/styles/`, `src/features/feed/`, `index.html`, `public/`, `src/app.css`, `src/main.js`.
 **Ownership note:** Track B may edit `tests/unit/features/feed/` for feed-specific behavior and `data-testid` contract updates, with Track A review required before merge.
-**Character:** The UI foundation — reactive signals, safe DOM helpers, router, time formatter, design tokens, the feed list with tab navigation and infinite scroll, and the overall responsive app shell wiring.
+**Character:** The UI foundation — safe DOM helpers, router, time formatter, design tokens, the feed list with tab navigation and infinite scroll, and the overall responsive app shell wiring.
 **Estimated effort:** ~28–32h
 
 ### Track C — Infra Utilities & Feature Views
 **Owner:** Dev 3
-**Scope:** `src/infra/cache-adapter.js`, `src/infra/throttle.js`, `src/features/post-detail/`, `src/features/comments/`, `src/features/live-banner/`, `src/features/polls/`.
-**Character:** Two small but critical infra utilities (cache, throttle) that Dev 3's own features depend on directly, plus all four interactive feature surfaces — post detail, nested comments, live notification banner, poll rendering.
+**Scope:** `src/infra/cache-adapter.js`, `src/features/post-detail/`, `src/features/comments/`, `src/features/live-banner/`, `src/features/polls/`.
+**Character:** One critical infra utility (cache) that Dev 3's own features depend on directly, plus all four interactive feature surfaces — post detail, nested comments, live notification banner, poll rendering.
 **Estimated effort:** ~24–28h
 
 ---
@@ -170,18 +168,16 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 
 #### T0-3: Shared Utilities
 **Assignee:** Dev 2 (Track B)
-**Description:** Implement `src/shared/signals.js`, `src/shared/dom-helpers.js`, `src/shared/time-format.js`, `src/shared/router.js`. These primitives are consumed immediately by the feed and app shell.
+**Description:** Implement `src/shared/dom-helpers.js`, `src/shared/time-format.js`, `src/shared/router.js`. These primitives are consumed immediately by the feed and app shell.
 **Details:**
 - `dom-helpers.js`: Safe element creation wrappers to prevent XSS. DO NOT use `innerHTML`.
 - `router.js`: Simple hash-based router emitting events on `hashchange`.
-- `signals.js`: Basic reactive pub/sub implementation (`createSignal(initialValue)` returning getter/setter, `createEffect`).
 - `time-format.js`: Transform timestamps to relative strings ("5 minutes ago", "2 hours ago") using `Temporal.Instant`.
 **Acceptance:**
 - `dom-helpers.js` uses only safe sinks (`createElement`, `textContent`).
 - Router emits `routechange` events for `#/` and `#/item/:id`.
-- `signals.js` exposes `createSignal`, `createEffect`, `createComputed`.
 - `time-format.js` uses `Temporal` exclusively — no legacy `Date`.
-- Dev 1 writes the unit tests for all four in the `tests/unit/shared/` directory.
+- Dev 1 writes the unit tests for all three in the `tests/unit/shared/` directory.
 
 ---
 
@@ -201,7 +197,7 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 
 #### TA-2: List Items Use Case
 **Assignee:** Dev 1
-**Depends on:** TA-1, TC-1 (cache), TC-2 (throttle)
+**Depends on:** TA-1, TC-1 (cache)
 **Description:** Implement `src/core/use-cases/list-items.js`.
 **Details:** 
 - Accepts `type` (`top`, `new`, `ask`, `show`, `job`), `page`, and `limit` (default 20).
@@ -226,14 +222,14 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 
 #### TA-4: Poll Updates Use Case
 **Assignee:** Dev 1
-**Depends on:** TA-1, TC-2 (throttle)
+**Depends on:** TA-1
 **Description:** Implement `src/core/use-cases/poll-updates.js`.
-**Details:** Polls `/v0/updates.json` at minimum 5s throttle; diffs against previous IDs; emits via signal.
+**Details:** Polls `/v0/updates.json` at minimum 5s throttle (enforced internally via timestamp diffing); diffs against previous IDs; emits via internal signal fallback.
 **Acceptance:** Unit tests: first poll = all, second poll = diff only; throttle enforced at 5s; no DOM
 
 #### TA-5: Integration Smoke Tests
 **Assignee:** Dev 1
-**Depends on:** TA-2, TA-3, TA-4; TC-1 (cache) and TC-2 (throttle) must be merged first
+**Depends on:** TA-2, TA-3, TA-4; TC-1 (cache) must be merged first
 **Description:** Vitest integration tests wiring all adapters together with fetch mocked at the network boundary.
 **Test cases:**
 - Fresh load → fetch IDs → batch items → sorted result
@@ -356,16 +352,7 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 - Implements a configurable TTL (e.g. 60000ms). Entries checked on `get()` and lazily evicted if timestamp expired.
 **Acceptance:** Dev 1 writes unit tests in `tests/unit/infra/cache-adapter.test.js` validating the TTL eviction; strictly no DOM references.
 
-#### TC-2: Throttle Utility
-**Assignee:** Dev 3
-**Depends on:** None
-**Description:** Implement `src/infra/throttle.js` — exposing `throttle(fn, ms)` and `debounce(fn, ms)`.
-**Details:** 
-- Used by live banner polling and potentially UI scrolling.
-- Throttle explicitly enforces the given MS duration before subsequent calls execute.
-**Acceptance:** Dev 1 writes unit tests using Vitest fake timers (≥4 tests covering both boundaries); strictly utility logic with no side effects.
-
-#### TC-3: Post Detail View — Story & Job
+#### TC-2: Post Detail View — Story & Job
 **Assignee:** Dev 3
 **Depends on:** T0-3, TB-1
 **Audit coverage:** `AUDIT-F-01`, `AUDIT-F-02`
@@ -377,9 +364,9 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 - "Back" navigation restores user to the active feed view. Adds descriptive `data-testid` attributes.
 **Acceptance:** Story and job detail modules render successfully without JS runtime errors; raw HTML accurately sanitized; back navigation stable.
 
-#### TC-4: Comments Tree (Nested/Recursive)
+#### TC-3: Comments Tree (Nested/Recursive)
 **Assignee:** Dev 3
-**Depends on:** T0-3, TC-3
+**Depends on:** T0-3, TC-2
 **Audit coverage:** `AUDIT-F-05`, `AUDIT-G-03`, `AUDIT-B-02`
 **Description:** Implement `src/features/comments/comments-tree.view.js` + `comments.css`.
 **Details:**
@@ -390,9 +377,9 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 - Employs `data-testid` aggressively on comment content and parent traces.
 **Acceptance:** Visual nesting indentation is correct; time sorting visibly descends; zero instances of `innerHTML`.
 
-#### TC-5: Live-Data Notification Banner
+#### TC-4: Live-Data Notification Banner
 **Assignee:** Dev 3
-**Depends on:** T0-3, TC-1, TC-2
+**Depends on:** T0-3, TC-1
 **Audit coverage:** `AUDIT-G-04`, `AUDIT-G-05`
 **Description:** Implement `src/features/live-banner/live-banner.view.js` + `live-banner.controller.js` + `live-banner.css`. Serves as the dedicated **section presenting the newest information**.
 **Details:**
@@ -403,9 +390,9 @@ Status: this workspace now contains the initial scaffold, shared contracts, shar
 - Adds `data-testid` on banner element wrapper.
 **Acceptance:** Region strictly appears post-update tick; mathematically polls at ≥5s internals; UI click triggers reset/fetch; fully accessible widget.
 
-#### TC-6: Poll View (Pollopts)
+#### TC-5: Poll View (Pollopts)
 **Assignee:** Dev 3
-**Depends on:** T0-3, TC-3
+**Depends on:** T0-3, TC-2
 **Audit coverage:** `AUDIT-F-03`
 **Description:** Implement `src/features/polls/poll.view.js` + `poll.controller.js` + `poll.css`.
 **Details:**
@@ -448,23 +435,21 @@ graph TD
     TA-1 --> TA-3["TA-3: Get Item UC"]
     TC-1 --> TA-3
     TA-1 --> TA-4["TA-4: Poll Updates UC"]
-    TC-2 --> TA-4
     TA-2 --> TA-5["TA-5: Integration Tests"]
     TA-3 --> TA-5
     TA-4 --> TA-5
     TC-1 --> TA-5
-    TC-2 --> TA-5
     T0-1 --> TA-10["TA-10: Deploy"]
 
     %% Track A — QA
     TB-2 --> TA-7["TA-7: E2E Functional+General"]
     TB-3 --> TA-7
+    TC-2 --> TA-7
     TC-3 --> TA-7
     TC-4 --> TA-7
     TC-5 --> TA-7
-    TC-6 --> TA-7
     TB-2 --> TA-8["TA-8: E2E Bonus"]
-    TC-4 --> TA-8
+    TC-3 --> TA-8
     TA-7 --> TA-9["TA-9: Perf & A11y QA"]
 
     %% Track B — Feed
@@ -477,15 +462,13 @@ graph TD
 
     %% Track C — Infra + Features
     T0-2 --> TC-1["TC-1: Cache Adapter"]
-    TC-3["TC-2: Throttle"]
-    TB-1 --> TC-3_pd["TC-3: Post Detail"]
-    T0-3 --> TC-3_pd
-    T0-3 --> TC-4["TC-4: Comments Tree"]
-    TC-3_pd --> TC-4
-    TC-3_pd --> TC-6["TC-6: Poll View"]
-    T0-3 --> TC-5["TC-5: Live Banner"]
-    TC-1 --> TC-5
-    TC-3 --> TC-5
+    TB-1 --> TC-2_pd["TC-2: Post Detail"]
+    T0-3 --> TC-2_pd
+    T0-3 --> TC-3["TC-3: Comments Tree"]
+    TC-2_pd --> TC-3
+    TC-2_pd --> TC-5["TC-5: Poll View"]
+    T0-3 --> TC-4["TC-4: Live Banner"]
+    TC-1 --> TC-4
 
     %% Audit matrix — standalone
     TA-6["TA-6: Audit Matrix"]

@@ -40,7 +40,6 @@
 
 // Depth constants are exported so tests and future callers share one authoritative recursion policy.
 export const MAX_COMMENT_TREE_DEPTH = 5;
-export const DEFAULT_GET_ITEM_MAX_DEPTH = MAX_COMMENT_TREE_DEPTH;
 export const GET_ITEM_FETCH_CONCURRENCY_CAP = 6;
 
 // Small Result constructors keep success/error return shapes consistent across all branches.
@@ -198,7 +197,7 @@ const fetchItemById = async (getItemById, id, itemLabel) => {
  * @param {GetItemUseCaseDependencies=} dependencies
  * @returns {GetItemUseCase}
  */
-export const createGetItemUseCase = ({ api, maxDepth = DEFAULT_GET_ITEM_MAX_DEPTH } = {}) => {
+export const createGetItemUseCase = ({ api, maxDepth = MAX_COMMENT_TREE_DEPTH } = {}) => {
   // Wiring guard keeps misconfigured dependency injection from reaching runtime traversal paths.
   if (!api || typeof api.getItem !== 'function') {
     return async () => err('Get item use case requires an API adapter with a getItem method.');

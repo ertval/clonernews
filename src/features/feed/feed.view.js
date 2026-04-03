@@ -990,4 +990,3 @@ export const createFeedView = ({ container, controller }) => {
   };
 };
 
-export default createFeedView;

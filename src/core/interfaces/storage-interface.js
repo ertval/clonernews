@@ -28,5 +28,3 @@
  * @property {() => Promise<Result<void>>} clear
  */
 
-// Method-name metadata makes storage contract verification explicit in tests and adapters.
-export const STORAGE_METHOD_NAMES = Object.freeze(['get', 'set', 'has', 'invalidate', 'clear']);

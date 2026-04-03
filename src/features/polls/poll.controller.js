@@ -187,5 +187,3 @@ export const createPollController = () => ({
     });
   },
 });
-
-export default createPollController;

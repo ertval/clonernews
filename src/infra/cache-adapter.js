@@ -76,4 +76,3 @@ export const createCacheAdapter = ({ ttlMs = DEFAULT_TTL_MS } = {}) => {
   };
 };
 
-export default createCacheAdapter;

@@ -104,9 +104,6 @@ export const createHashRouter = ({ target = window } = {}) => {
       target.location.hash = nextHash;
       return emitRoute(nextHash, true);
     },
-    getCurrentRoute() {
-      return parseRoute(target.location.hash);
-    },
     subscribe(handler) {
       target.addEventListener(ROUTE_EVENT, handler);
       return () => target.removeEventListener(ROUTE_EVENT, handler);
